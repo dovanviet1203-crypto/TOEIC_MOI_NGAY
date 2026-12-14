@@ -1,0 +1,23 @@
+{
+  "name": "toeic-moi-ngay",
+  "version": "1.0.0",
+  "description": "Web tự học TOEIC mỗi ngày: từ vựng, Part 5, chuỗi ngày học, tài khoản lưu trên MongoDB.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.5"
+  }
+}
