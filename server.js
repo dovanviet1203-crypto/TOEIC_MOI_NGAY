@@ -4,7 +4,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const rateLimit = require("express-rate-limit");
+const { rateLimit } = require("express-rate-limit");
 const User = require("./models/User");
 const Progress = require("./models/Progress");
 
