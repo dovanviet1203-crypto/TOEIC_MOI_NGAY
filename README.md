@@ -1,10 +1,18 @@
 # TOEIC mỗi ngày
 
-Web tự học TOEIC mỗi ngày: 8 từ vựng dạng thẻ lật có phát âm, 5 câu Part 5 có giải thích tiếng Việt, chuỗi ngày học, lịch 4 tuần và danh sách việc cần làm. Có tài khoản (đăng ký / đăng nhập) và tiến độ được lưu trên MongoDB, nên học trên máy nào cũng giữ được.
+Web học TOEIC mỗi ngày. Khách xem trang chủ, chơi tìm mèo và làm thử 5 câu; đăng nhập rồi mới vào giao diện lớp học. Tài khoản (học viên hoặc giáo viên) và tiến độ học được lưu trên MongoDB.
+
+- **Lớp TOEIC của hệ thống:** học viên bấm tham gia, làm test thử hoặc chọn mục tiêu (mất gốc, 450 đến 900). Các mục học của mức đã chọn hiện ở thanh bên, cùng lộ trình, từ cần ôn, sổ lỗi sai và dịch.
+- **Lớp của giáo viên và lớp tự học:** tạo chủ đề, thêm mục, chọn chức năng (bài giảng, thẻ lật, câu hỏi, test nhanh, tài liệu) rồi thêm nội dung.
+- **Nền sáng và tối:** mặc định là sáng, lựa chọn được nhớ trên trình duyệt.
+
+Lớp học, bài giao, điểm, mục tiêu và sổ lỗi sai được lưu trên MongoDB nên dùng được trên nhiều máy. Test nhanh do máy chủ chấm, học viên không nhận được đáp án trước khi nộp.
+
+**Chưa có:** trang quản trị, quên mật khẩu, tải tệp PDF/Word, dịch cả câu. Các mức điểm đang dùng chung một bộ nội dung mẫu.
 
 ## Công nghệ
 
-- Giao diện: HTML/CSS/JS thuần, trong `public/index.html`
+- Giao diện: HTML/CSS/JS thuần trong `public/`: `index.html` (khung), `style.css`, `app.js` (màn hình và xử lý), `data.js` (từ vựng, câu hỏi), `practice.js` (nội dung mẫu cho nghe, đọc, ngữ pháp, thi thử)
 - Máy chủ: Node.js + Express 5
 - Cơ sở dữ liệu: MongoDB (Atlas) qua Mongoose
 - Đăng nhập: mật khẩu băm bằng bcrypt, token JWT (hạn 30 ngày), giới hạn số lần thử đăng nhập
@@ -32,10 +40,19 @@ Trên MongoDB Atlas, nhớ thêm IP máy bạn trong **Network Access**.
 
 | Phương thức | Đường dẫn | Mô tả |
 | --- | --- | --- |
-| POST | `/api/auth/register` | Đăng ký `{ name, email, password, goal? }` |
+| POST | `/api/auth/register` | Đăng ký `{ name, email, password, role?, goal? }`, `role` là `student` (mặc định) hoặc `teacher` |
 | POST | `/api/auth/login` | Đăng nhập `{ email, password }` |
 | GET | `/api/me` | Thông tin tài khoản (cần token) |
-| GET | `/api/progress` | Lấy tiến độ học (cần token) |
+| GET | `/api/progress` | Lấy tiến độ học và lớp TOEIC `{ days, space }` (cần token) |
 | PUT | `/api/progress` | Lưu tiến độ `{ days }` (cần token) |
+| PUT | `/api/space` | Lưu lớp TOEIC của học viên: mục tiêu, kế hoạch, sổ lỗi sai `{ space }` |
+| GET | `/api/classes` | Các lớp của tôi. Học viên chỉ thấy điểm của mình |
+| POST | `/api/classes` | Tạo lớp `{ name, goal?, self? }`, `self` là lớp tự học |
+| POST | `/api/classes/join` | Vào lớp bằng mã `{ code }` |
+| PUT | `/api/classes/:id` | Chủ lớp lưu `{ name, goal, topics, tasks, rev }`, `rev` cũ thì trả 409 |
+| DELETE | `/api/classes/:id` | Chủ lớp xóa lớp |
+| POST | `/api/classes/:id/posts` | Chủ lớp đăng thông báo `{ text }` |
+| DELETE | `/api/classes/:id/members/:user` | Chủ lớp xóa học viên |
+| POST | `/api/classes/:id/scores` | Học viên nộp bài, máy chủ chấm `{ item, picks, qs }` |
 
-Dữ liệu nằm trong database `toeic`, gồm 2 collection: `users` và `progresses`.
+Dữ liệu nằm trong database `toeic`, gồm 3 collection: `users`, `progresses` và `classes`. Đặt `DB_NAME` trong `.env` nếu muốn dùng database khác, ví dụ khi chạy thử.
