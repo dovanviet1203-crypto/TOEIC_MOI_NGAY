@@ -89,6 +89,8 @@ async function logout(expired) {
 /* ---------- Lớp học: lưu trên máy chủ qua /api/classes ---------- */
 const uid = () => (S.user ? String(S.user.id) : null);
 const teacher = () => !!S.user && S.user.role === "teacher";
+const admin = () => !!S.user && S.user.role === "admin";
+const ROLE = { student: "Học viên", teacher: "Giáo viên", admin: "Quản trị" };
 const id = () => Math.random().toString(36).slice(2, 9);
 // Chức năng của một mục trong lớp
 const KIND = {
@@ -172,6 +174,7 @@ const full = (x) => (x.text ? true : x.cards ? x.cards.length > 0 : !!(x.qs && x
 function space(k) {
   const solo = (n, l) => ({ name: n, solo: true, cats: [["", l]] });
   if (k === "thu") return solo("Làm thử", [["cau-hoi", "Làm thử", "ask", "5 câu Part 5", 0, "part-5"]]);
+  if (k === "home" && admin()) return { name: "Quản trị", sub: "Toàn hệ thống", cats: [["", [["tong-quan", "Tổng quan", "chart", ""], ["nguoi-dung", "Người dùng", "user", ""], ["cac-lop", "Lớp học", "book", ""], ["ho-so", "Hồ sơ", "gear", ""]]]] };
   if (k === "home") return solo("Lớp của bạn", [["lop", "Lớp của bạn", "book", ""], ["ho-so", "Hồ sơ", "user", ""]]);
   if (k === "toeic" && !teacher() && X.toeic) {
     const kinds = (s) => s[0] === "mat-goc" ? [["nghe-tu", "Nghe từ đơn", "sound"], ["vi-tri", "Tìm vị trí", "target"], ["ngu-phap", "Ngữ pháp nền", "book"]] : [["tu-vung", "Từ vựng", "cards", s[0] === lvl() ? (known() === 8 ? "ok" : 8 - known()) : 0], ["luyen-nghe", "Luyện nghe", "sound"], ["luyen-doc", "Luyện đọc", "book"], ["thi", "Thi thử", "clock"]];
@@ -218,11 +221,11 @@ const short = (n) => esc(n.trim().split(/\s+/).slice(0, 3).map((w) => w[0]).join
 function sv(k, label, inner) { return `<button class="sv ${R.sp === k ? "on" : ""}" id="sv-${esc(k)}" data-go="${esc(k)}" title="${esc(label)}" aria-label="${esc(label)}" ${R.sp === k ? 'aria-current="true"' : ""}>${inner}</button>`; }
 function shell() {
   const t = teacher(), u = S.user, own = isOwner(R.s.cls);
-  $("rail").innerHTML = u ? (!t && X.toeic ? sv("toeic", "Lớp TOEIC", "T") : "") + myClasses().map((c) => sv(c.id, c.name, short(c.name))).join("") + `<button class="sv add" id="sv-add" data-go="home" title="Thêm lớp" aria-label="Thêm lớp">${I.plus}</button>` : "";
+  $("rail").innerHTML = u && admin() ? sv("home", "Quản trị", "Q") : u ? (!t && X.toeic ? sv("toeic", "Lớp TOEIC", "T") : "") + myClasses().map((c) => sv(c.id, c.name, short(c.name))).join("") + `<button class="sv add" id="sv-add" data-go="home" title="Thêm lớp" aria-label="Thêm lớp">${I.plus}</button>` : "";
   $("sname").textContent = R.s.name; $("ssub").textContent = R.s.sub || "";
   const topic = (tp) => (own && tp ? `<button class="ic" id="ta-${tp.id}" data-act="newitem" data-arg="${tp.id}" aria-label="Thêm mục vào ${esc(tp.name)}" title="Thêm mục">${I.plus}</button>` : "");
   $("chans").innerHTML = R.s.cats.map(([n, l, tp], i) => (own && i === R.s.cats.length - 1 ? `<button class="addt" id="b-topic" data-act="newtopic">${I.plus}Tạo chủ đề</button>` : "") + (n ? `<div class="cat"><span>${esc(n)}</span>${topic(tp)}</div>` : "") + l.map(([c, name, ic, , b]) => `<button class="ch ${R.ch === c ? "on" : ""}" id="ch-${c}" data-go="${esc(R.sp)}/${c}" ${R.ch === c ? 'aria-current="page"' : ""}>${I[ic]}${esc(name)}${b ? (b === "ok" ? '<i class="ok">Xong</i>' : `<i>${b}</i>`) : ""}</button>`).join("") + (tp && !l.length ? `<button class="ch" id="te-${tp.id}" ${own ? `data-act="newitem" data-arg="${tp.id}"` : "disabled"}>${own ? I.plus + "Thêm mục đầu tiên" : "Chưa có mục nào"}</button>` : "")).join("");
-  const who = u ? `<button class="who" id="b-who" data-go="home/ho-so"><span class="av">${initial(u.name)}</span><div><b>${esc(u.name)}</b><span class="r">${t ? "Giáo viên" : "Học viên"}</span></div></button>` : "";
+  const who = u ? `<button class="who" id="b-who" data-go="home/ho-so"><span class="av">${initial(u.name)}</span><div><b>${esc(u.name)}</b><span class="r">${ROLE[u.role]}</span></div></button>` : "";
   $("me").innerHTML = who + themeBtn("b-th");
   $("tools").innerHTML = R.s.solo ? themeBtn("b-th2") + (u ? `<button class="ic" id="b-pro" data-go="home/ho-so" aria-label="Hồ sơ" title="Hồ sơ"><span class="av">${initial(u.name)}</span></button>` : `<button class="btn" id="b-back" data-go="">Về trang chủ</button><button class="btn pri" id="b-up" data-act="register">Đăng ký</button>`) : "";
   $("title").innerHTML = I[R.c[2]] + esc(R.c[1]); $("desc").textContent = R.c[3] || "";
@@ -348,7 +351,27 @@ const VIEW = {
   },
   "ho-so"() {
     const u = S.user;
-    return `<h2>Hồ sơ</h2><p class="lead">${teacher() ? "Tài khoản giáo viên" : "Tài khoản học viên"}</p><div class="list"><div class="item"><span class="av">${initial(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></div><div class="item">${dark() ? I.moon : I.sun}<span><b>Giao diện</b><small>Đang dùng nền ${dark() ? "tối" : "sáng"}</small></span>${btn("p-th", "theme", dark() ? "Chuyển sang sáng" : "Chuyển sang tối")}</div><div class="item">${I.out}<span><b>Đăng xuất</b><small>Tiến độ học vẫn được giữ trên tài khoản</small></span>${btn("b-out", "logout", "Đăng xuất")}</div></div><div class="row"><button class="btn" id="p-back" data-go="home">Về lớp của bạn</button></div>`;
+    return `<h2>Hồ sơ</h2><p class="lead">Tài khoản ${ROLE[u.role].toLowerCase()}</p><div class="list"><div class="item"><span class="av">${initial(u.name)}</span><span><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span></div><div class="item">${dark() ? I.moon : I.sun}<span><b>Giao diện</b><small>Đang dùng nền ${dark() ? "tối" : "sáng"}</small></span>${btn("p-th", "theme", dark() ? "Chuyển sang sáng" : "Chuyển sang tối")}</div><div class="item">${I.lock}<span><b>Mật khẩu</b><small>Đổi xong, các máy khác phải đăng nhập lại</small></span>${btn("b-pass", "pass", "Đổi mật khẩu")}</div><div class="item">${I.out}<span><b>Đăng xuất</b><small>${admin() ? "Thoát khỏi máy này" : "Tiến độ học vẫn được giữ trên tài khoản"}</small></span>${btn("b-out", "logout", "Đăng xuất")}</div></div>${admin() ? "" : `<div class="row"><button class="btn" id="p-back" data-go="home">Về lớp của bạn</button></div>`}`;
+  },
+  /* --- Quản trị --- */
+  "tong-quan": () => adView("stats", "Tổng quan", (d) => `<h2>Tổng quan</h2><p class="lead">${d.fresh ? d.fresh + " tài khoản mới trong 7 ngày qua." : "7 ngày qua chưa có tài khoản mới."}</p><div class="stats">${[["Học viên", d.students], ["Giáo viên", d.teachers], ["Lớp của giáo viên", d.classes], ["Lượt nộp bài", d.done], ["Lớp tự học", d.solo], ["Tài khoản bị khóa", d.locked]].map((x) => `<div><span>${x[0]}</span><strong>${x[1].toLocaleString("vi-VN")}</strong></div>`).join("")}</div><h3>Đăng ký gần đây</h3>${d.latest.length ? `<div class="list">${d.latest.map(adUser).join("")}</div>` : empty("user", "Chưa có tài khoản nào", "Khi có người đăng ký, tên hiện ở đây.")}`),
+  "nguoi-dung"() {
+    if (R.sub) return adView("users/" + encodeURIComponent(R.sub), "Người dùng", ({ user: u, classes: l }) => {
+      const ad = u.role === "admin", to = u.role === "teacher" ? "student" : "teacher";
+      return `<h2>${esc(u.name)}</h2><p class="lead">${esc(u.email)}<br>${ROLE[u.role]}, đăng ký ngày ${day(u.at)}${u.locked ? ", đang bị khóa" : ""}</p>` + (V.pw ? `<div class="panel" role="status" style="margin-bottom:16px"><h3>Mật khẩu tạm</h3><p class="note" style="margin:6px 0 12px;font-size:15px">Chỉ hiện một lần. Gửi cho ${esc(u.name)} và nhắc đổi lại trong Hồ sơ.</p><div class="row" style="margin:0;justify-content:space-between"><span class="pw">${esc(V.pw)}</span>${btn("b-cpw", "adcopy", "Chép mật khẩu", "pri")}</div></div>` : "") +
+        (ad ? `<p class="note" style="font-size:15px">Tài khoản quản trị chỉ sửa được bằng lệnh trên máy chủ.</p>` : `<div class="list"><div class="item">${I.user}<span><b>Vai trò</b><small>Đang là ${ROLE[u.role].toLowerCase()}</small></span>${btn("ad-role", "adrole", "Đổi thành " + ROLE[to].toLowerCase(), "", to)}</div><div class="item">${I.mark}<span><b>Mật khẩu</b><small>Tạo mật khẩu tạm khi người dùng quên</small></span>${btn("ad-pw", "adpw", "Đặt lại mật khẩu")}</div><div class="item">${I.lock}<span><b>${u.locked ? "Đang bị khóa" : "Đang hoạt động"}</b><small>${u.locked ? "Người này không đăng nhập được" : "Khóa thì người này bị đăng xuất ngay"}</small></span>${btn("ad-lock", "adlock", u.locked ? "Mở khóa" : "Khóa tài khoản", u.locked ? "pri" : "")}</div></div>`) +
+        `<h3>${u.role === "teacher" ? "Lớp đang có" : "Lớp đang học"}</h3>` + (l.length ? `<div class="list">${l.map((c) => `<button class="item" id="uc-${c.id}" data-go="home/cac-lop/${c.id}">${I.book}<span><b>${esc(c.name)}</b><small>${c.own ? "Chủ lớp" : "Học viên trong lớp"}</small></span></button>`).join("")}</div>` : `<p class="note" style="font-size:15px">Chưa có lớp nào.</p>`) + `<div class="row"><button class="btn" id="b-adb" data-go="home/nguoi-dung">Về danh sách</button></div>`;
+    });
+    const f = AF.users;
+    return `<h2>Người dùng</h2><p class="lead">Bấm vào một người để đổi vai trò, đặt lại mật khẩu hoặc khóa.</p>${adSearch("users", "Tên hoặc email")}<div class="seg wide" role="group" aria-label="Lọc theo loại" style="margin-bottom:16px">${[["", "Tất cả"], ["student", "Học viên"], ["teacher", "Giáo viên"], ["locked", "Bị khóa"]].map((x) => `<button id="af-${x[0] || "all"}" data-act="adfilter" data-arg="${x[0]}" aria-pressed="${f.role === x[0]}">${x[1]}</button>`).join("")}</div>` +
+      adView("users?" + new URLSearchParams(f), "", (d) => (d.list.length ? `<div class="list">${d.list.map(adUser).join("")}</div>${adPages("users", d, "người")}` : empty("user", "Không có ai khớp", "Thử tên khác hoặc chọn Tất cả.")));
+  },
+  "cac-lop"() {
+    if (R.sub) return adView("classes/" + encodeURIComponent(R.sub), "Lớp học", ({ class: c }) => `<h2>${esc(c.name)}</h2><p class="lead">Giáo viên ${esc(c.ownerName)}, mã ${esc(c.code)}, tạo ngày ${day(c.at)}<br>${c.members} học viên, ${c.scores} lượt nộp bài</p>` +
+      (c.posts.length ? `<h3>Thông báo</h3>${c.posts.map((p) => `<div class="msg"><span class="av">${initial(p.by)}</span><div><b>${esc(p.by)}</b><time>${esc(at(p.at))}</time><p>${esc(p.text)}</p></div></div>`).join("")}` : "") +
+      `<h3>Nội dung</h3>${c.topics.map((t) => `<div class="panel"><h3>${esc(t.name)}</h3>${t.items.map((x) => `<details class="exp"><summary>${esc(x.name)} (${KIND[x.kind][0].toLowerCase()})</summary>${x.text ? `<div class="doc">${esc(x.text)}</div>` : x.cards && x.cards.length ? x.cards.map((k) => `<p><b>${esc(k[0])}</b>: ${esc(k[1])}</p>`).join("") : x.qs && x.qs.length ? x.qs.map((q, i) => `<p><b>${i + 1}. ${esc(q.q)}</b><br>${q.opts.map((o, n) => esc("ABCD"[n] + ". " + o) + (n === q.ans ? " (đúng)" : "")).join("<br>")}${q.ex ? "<br>Giải thích: " + esc(q.ex) : ""}</p>`).join("") : "<p>Chưa có nội dung.</p>"}</details>`).join("") || '<p class="note">Chưa có mục nào.</p>'}</div>`).join("") || '<p class="note" style="font-size:15px">Lớp chưa có chủ đề nào.</p>'}<div class="row"><button class="btn" id="b-adb" data-go="home/cac-lop">Về danh sách</button><button class="btn" id="b-ado" data-go="home/nguoi-dung/${c.owner}">Xem giáo viên</button>${btn("ad-del", "addel", "Xóa lớp", "bad")}</div>`);
+    return `<h2>Lớp học</h2><p class="lead">Lớp do giáo viên tạo. Lớp tự học là của riêng học viên nên không hiện ở đây.</p>${adSearch("classes", "Tên lớp, giáo viên hoặc mã")}` +
+      adView("classes?" + new URLSearchParams(AF.classes), "", (d) => (d.list.length ? `<div class="list">${d.list.map((c) => `<button class="item" id="cl-${c.id}" data-go="home/cac-lop/${c.id}">${I.book}<span><b>${esc(c.name)}</b><small>Giáo viên ${esc(c.ownerName)} · ${c.members} học viên · ${c.scores} lượt nộp</small></span><span class="end">${esc(c.code)}</span></button>`).join("")}</div>${adPages("classes", d, "lớp")}` : empty("book", AF.classes.q ? "Không có lớp nào khớp" : "Chưa có lớp nào", AF.classes.q ? "Thử tên hoặc mã khác." : "Khi giáo viên tạo lớp, lớp hiện ở đây.")));
   },
   /* --- Lớp TOEIC --- */
   chao() {
@@ -435,6 +458,25 @@ const VIEW = {
     const q = Q[qs[V.qi]]; return h + question({ q: q[0], opts: q[1], ans: q[2], ex: q[3] }, d.a[qs[V.qi]], V.qi, 5, true);
   },
 };
+/* ---------- Quản trị: tải dữ liệu theo từng màn ---------- */
+const AF = { users: { q: "", role: "", page: 1 }, classes: { q: "", page: 1 } };
+const day = (t) => (t ? new Date(t).toLocaleDateString("vi-VN") : "chưa rõ");
+const adUser = (u) => `<button class="item" id="u-${u.id}" data-go="home/nguoi-dung/${u.id}"><span class="av" style="flex:none">${initial(u.name)}</span><span style="flex:1"><b>${esc(u.name)}</b><small>${esc(u.email)}</small></span><span class="end">${u.locked ? "Bị khóa" : ROLE[u.role]}</span></button>`;
+const adSearch = (k, ph) => `<form class="join" id="adq" data-k="${k}" style="margin-bottom:12px"><input id="aq" name="q" type="search" maxlength="100" value="${esc(AF[k].q)}" placeholder="${ph}" aria-label="${ph}"><button class="btn pri" id="aqok">Tìm</button></form>`;
+const adPages = (k, d, w) => `<div class="row" style="justify-content:space-between"><span class="note" style="margin:0">${d.total} ${w}${d.pages > 1 ? `, trang ${d.page}/${d.pages}` : ""}</span>${d.pages > 1 ? `<div class="row" style="margin:0"><button class="btn" id="pg-p" data-act="adpage" data-arg="${d.page - 1}" ${d.page < 2 ? "disabled" : ""}>Trước</button><button class="btn" id="pg-n" data-act="adpage" data-arg="${d.page + 1}" ${d.page >= d.pages ? "disabled" : ""}>Sau</button></div>` : ""}</div>`;
+// Vẽ từ dữ liệu của đúng đường dẫn. Chưa có thì tải rồi vẽ lại.
+function adView(url, title, draw) {
+  if (!V.ad || V.ad.url !== url) {
+    const z = V.ad = { url };
+    api("/api/admin/" + url).then((d) => { z.d = d; }, (e) => { if (e.status === 401) return logout(true); z.err = e.message; }).then(() => { if (V.ad === z && S.user) render(); });
+  }
+  if (V.ad.d) return draw(V.ad.d);
+  return (title ? `<h2>${title}</h2>` : "") + (V.ad.err ? empty("wrong", "Chưa tải được", esc(V.ad.err), btn("b-adr", "adretry", "Thử lại", "pri")) : '<p class="lead" role="status">Đang tải…</p>');
+}
+async function adDo(path, opt, done) {
+  const z = V.ad;
+  try { const d = await api("/api/admin/" + path, opt); if (V.ad === z) done(d); } catch (e) { if (e.status === 401) return logout(true); toast(e.message); }
+}
 function render() {
   const f = document.activeElement && document.activeElement.id;
   route();
@@ -455,6 +497,8 @@ const DEF = {
       if (!v.name.trim()) throw Error("Bạn nhập họ tên nhé."); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) throw Error("Email chưa đúng định dạng."); if (v.password.length < 6) throw Error("Mật khẩu cần ít nhất 6 ký tự.");
       await signed(await api("/api/auth/register", { method: "POST", body: v })); toast("Tạo tài khoản thành công.");
     } },
+  pass: { t: "Đổi mật khẩu", ok: "Đổi mật khẩu", f: [["old", "Mật khẩu hiện tại", "password", "current-password"], ["password", "Mật khẩu mới (từ 6 ký tự)", "password", "new-password"]],
+    async go(v) { if (v.password.length < 6) throw Error("Mật khẩu mới cần ít nhất 6 ký tự."); setTok((await api("/api/me/password", { method: "PUT", body: v })).token); toast("Đã đổi mật khẩu."); } },
   newclass: { t: (a) => (a ? "Tạo lớp tự học" : "Tạo lớp"), ok: "Tạo lớp", f: [["name", "Tên lớp", "text"], ["goal", "Mục tiêu điểm (không bắt buộc)", "number"]],
     async go(v, self) {
       if (!v.name.trim()) throw Error("Bạn đặt tên lớp nhé."); if (v.goal && !(+v.goal >= 10 && +v.goal <= 990)) throw Error("Điểm TOEIC từ 10 đến 990.");
@@ -597,6 +641,13 @@ const ACT = {
     render(); $("view").focus({ preventScroll: true });
   },
   qback() { V.qi--; render(); }, review() { V.qi = 0; render(); }, requiz() { V.quiz = null; render(); },
+  pass: () => open("pass"), adretry() { V.ad = null; render(); },
+  adfilter(k) { AF.users.role = k; AF.users.page = 1; render(); }, adpage(n) { AF[R.ch === "cac-lop" ? "classes" : "users"].page = +n; render(); $("view").scrollTop = 0; },
+  adrole(k) { const u = V.ad.d.user; if (confirm(`Đổi ${u.name} thành ${ROLE[k].toLowerCase()}?`)) return adDo("users/" + u.id, { method: "PATCH", body: { role: k } }, (d) => { V.ad.d.user = d.user; render(); toast("Đã đổi vai trò."); }); },
+  adlock() { const u = V.ad.d.user; if (u.locked || confirm(`Khóa tài khoản ${u.name}? Người này sẽ bị đăng xuất ngay.`)) return adDo("users/" + u.id, { method: "PATCH", body: { locked: !u.locked } }, (d) => { V.ad.d.user = d.user; render(); toast(d.user.locked ? "Đã khóa tài khoản." : "Đã mở khóa."); }); },
+  adpw() { const u = V.ad.d.user; if (confirm(`Đặt lại mật khẩu của ${u.name}? Mật khẩu cũ sẽ không dùng được nữa.`)) return adDo("users/" + u.id + "/password", { method: "POST" }, (d) => { V.pw = d.password; render(); $("b-cpw").focus(); }); },
+  adcopy: () => navigator.clipboard.writeText(V.pw).then(() => toast("Đã chép mật khẩu."), () => toast("Không chép được, bạn chép tay nhé.")),
+  addel() { const c = V.ad.d.class; if (confirm(`Xóa lớp “${c.name}” cùng bài và điểm của ${c.members} học viên? Không lấy lại được.`)) return adDo("classes/" + c.id, { method: "DELETE" }, () => { go("home/cac-lop"); toast("Đã xóa lớp."); }); },
   copy: () => navigator.clipboard.writeText(R.s.cls.code).then(() => toast("Đã chép mã lớp."), () => toast("Không chép được, bạn chép tay nhé.")),
 };
 const nav = (on) => document.body.classList.toggle("nav", on);
@@ -610,6 +661,7 @@ document.addEventListener("change", (e) => { const k = e.target.dataset.task; if
 document.addEventListener("submit", (e) => {
   if (e.target.id === "tr") { e.preventDefault(); return translate($("tx").value); }
   const f = e.target.id, v = Object.fromEntries(new FormData(e.target));
+  if (f === "adq") { e.preventDefault(); const a = AF[e.target.dataset.k]; a.q = v.q.trim(); a.page = 1; V.ad = null; return render(); }
   if (f === "plan") { e.preventDefault(); if (v.date && v.date <= TK) return toast("Ngày thi phải sau hôm nay."); X.plan = { date: v.date, min: +v.min }; saveSpace(); render(); return toast("Đã lưu kế hoạch."); }
   if (f === "jf") {
     e.preventDefault(); const b = $("jok"); b.disabled = true; $("jerr").textContent = "";

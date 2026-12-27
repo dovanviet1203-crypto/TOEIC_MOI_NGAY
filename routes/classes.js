@@ -100,7 +100,7 @@ router.post("/", async (req, res) => {
 
 router.post("/join", joinLimit, async (req, res) => {
   const u = await account(req);
-  if (u.role === "teacher") throw new Bad("Tài khoản giáo viên không vào lớp bằng mã được.", 403);
+  if (u.role === "teacher" || u.role === "admin") throw new Bad("Chỉ học viên vào lớp bằng mã được.", 403);
   const code = str((req.body || {}).code, 20, "Mã lớp").toUpperCase(), c = await Class.findOne({ code, self: false }).lean();
   if (!code || !c) throw new Bad("Không tìm thấy lớp có mã này.", 404);
   await Class.updateOne({ _id: c._id, "members.user": { $ne: u._id }, "members.499": { $exists: false } }, { $push: { members: { user: u._id, name: u.name } } });

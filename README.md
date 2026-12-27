@@ -8,7 +8,15 @@ Web học TOEIC mỗi ngày. Khách xem trang chủ, chơi tìm mèo và làm th
 
 Lớp học, bài giao, điểm, mục tiêu và sổ lỗi sai được lưu trên MongoDB nên dùng được trên nhiều máy. Test nhanh do máy chủ chấm, học viên không nhận được đáp án trước khi nộp.
 
-**Chưa có:** trang quản trị, quên mật khẩu, tải tệp PDF/Word, dịch cả câu. Các mức điểm đang dùng chung một bộ nội dung mẫu.
+**Quản trị viên** xem số liệu chung, tìm người dùng, đổi vai trò, khóa tài khoản, đặt lại mật khẩu, xem và xóa lớp của giáo viên. Tài khoản này không đăng ký được trên web, chỉ tạo bằng lệnh:
+
+```bash
+npm run tao-admin -- email@cua-ban.com "Tên hiển thị"
+```
+
+Mật khẩu được ghi vào `tai-khoan-thu.md` (không đẩy lên GitHub). Chạy lại lệnh với cùng email để đặt lại mật khẩu.
+
+**Chưa có:** tự lấy lại mật khẩu qua email, quản lý câu hỏi hệ thống, tải tệp PDF/Word, dịch cả câu. Các mức điểm đang dùng chung một bộ nội dung mẫu.
 
 ## Công nghệ
 
@@ -45,6 +53,7 @@ Trên MongoDB Atlas, nhớ thêm IP máy bạn trong **Network Access**.
 | GET | `/api/me` | Thông tin tài khoản (cần token) |
 | GET | `/api/progress` | Lấy tiến độ học và lớp TOEIC `{ days, space }` (cần token) |
 | PUT | `/api/progress` | Lưu tiến độ `{ days }` (cần token) |
+| PUT | `/api/me/password` | Đổi mật khẩu `{ old, password }`, các phiên khác hết hiệu lực |
 | PUT | `/api/space` | Lưu lớp TOEIC của học viên: mục tiêu, kế hoạch, sổ lỗi sai `{ space }` |
 | GET | `/api/classes` | Các lớp của tôi. Học viên chỉ thấy điểm của mình |
 | POST | `/api/classes` | Tạo lớp `{ name, goal?, self? }`, `self` là lớp tự học |
@@ -54,5 +63,10 @@ Trên MongoDB Atlas, nhớ thêm IP máy bạn trong **Network Access**.
 | POST | `/api/classes/:id/posts` | Chủ lớp đăng thông báo `{ text }` |
 | DELETE | `/api/classes/:id/members/:user` | Chủ lớp xóa học viên |
 | POST | `/api/classes/:id/scores` | Học viên nộp bài, máy chủ chấm `{ item, picks, qs }` |
+| GET | `/api/admin/stats` | Số liệu chung (các đường dẫn `/api/admin` chỉ dành cho quản trị viên) |
+| GET | `/api/admin/users`, `/api/admin/users/:id` | Tìm và xem người dùng `?q=&role=&page=` |
+| PATCH | `/api/admin/users/:id` | Đổi vai trò, khóa hoặc mở khóa `{ role, locked }` |
+| POST | `/api/admin/users/:id/password` | Đặt lại mật khẩu, trả về mật khẩu tạm một lần |
+| GET, DELETE | `/api/admin/classes`, `/api/admin/classes/:id` | Xem và xóa lớp của giáo viên |
 
 Dữ liệu nằm trong database `toeic`, gồm 3 collection: `users`, `progresses` và `classes`. Đặt `DB_NAME` trong `.env` nếu muốn dùng database khác, ví dụ khi chạy thử.

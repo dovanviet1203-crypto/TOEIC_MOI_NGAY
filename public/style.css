@@ -226,3 +226,11 @@ fieldset.f{border:0;margin:0;padding:0}.pick{display:grid;grid-template-columns:
 @media(prefers-reduced-motion:reduce){.meo path:first-child,.meo,.l-spot{animation:none!important}}
 .guest .left{display:none}
 .two .panel{margin:0}
+
+/* quản trị */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:28px}
+.stats div{background:var(--side);border-radius:12px;padding:14px 16px}.stats span{display:block;color:var(--mut);font-size:14px}.stats strong{font-size:28px;line-height:1.3}
+.pw{font:600 20px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;user-select:all}
+.btn.bad{color:var(--bad)}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}}
+@media(max-width:480px){.seg.wide{display:flex}.seg.wide button{flex:1;padding:0 6px;font-size:14px}}

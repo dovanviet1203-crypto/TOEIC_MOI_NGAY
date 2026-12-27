@@ -8,6 +8,7 @@ const { rateLimit } = require("express-rate-limit");
 const User = require("./models/User");
 const Progress = require("./models/Progress");
 const classes = require("./routes/classes");
+const admin = require("./routes/admin");
 
 const { MONGODB_URI, JWT_SECRET, PORT = 3000, DB_NAME = "toeic" } = process.env;
 if (!MONGODB_URI || MONGODB_URI.includes("<db_password>")) {
@@ -23,21 +24,25 @@ const app = express();
 app.use(express.static(path.join(__dirname, "public")));
 app.use("/api/classes", auth, express.json({ limit: "4mb" }), classes);
 app.use(express.json({ limit: "1mb" }));
+app.use("/api/admin", auth, admin);
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const sign = (u) => jwt.sign({ sub: String(u._id) }, JWT_SECRET, { expiresIn: "30d" });
+const sign = (u) => jwt.sign({ sub: String(u._id), v: u.ver || 0 }, JWT_SECRET, { expiresIn: "30d" });
 
-function auth(req, res, next) {
+async function auth(req, res, next) {
   const h = req.headers.authorization || "";
   const token = h.startsWith("Bearer ") ? h.slice(7) : null;
   if (!token) return res.status(401).json({ error: "Bạn cần đăng nhập." });
-  try {
-    req.userId = jwt.verify(token, JWT_SECRET).sub;
-    next();
-  } catch {
-    res.status(401).json({ error: "Phiên đăng nhập đã hết hạn." });
-  }
+  let t;
+  try { t = jwt.verify(token, JWT_SECRET); } catch { return res.status(401).json({ error: "Phiên đăng nhập đã hết hạn." }); }
+  const u = await User.findById(t.sub);
+  if (!u) return res.status(401).json({ error: "Tài khoản không còn tồn tại." });
+  if (u.locked) return res.status(401).json({ error: "Tài khoản đã bị khóa." });
+  if ((u.ver || 0) !== (t.v || 0)) return res.status(401).json({ error: "Phiên đăng nhập đã hết hạn." });
+  req.user = u;
+  req.userId = String(u._id);
+  next();
 }
 
 // Chỉ giữ lại đúng các trường trang dùng, đúng kiểu dữ liệu.
@@ -96,14 +101,20 @@ app.post("/api/auth/login", authLimit, async (req, res) => {
   const user = await User.findOne({ email: email.toLowerCase().trim() });
   if (!user || !(await bcrypt.compare(password, user.passwordHash)))
     return res.status(401).json({ error: "Email hoặc mật khẩu không đúng." });
+  if (user.locked) return res.status(403).json({ error: "Tài khoản đã bị khóa. Bạn liên hệ quản trị viên nhé." });
   res.json({ token: sign(user), user: user.toPublic() });
 });
 
-app.get("/api/me", auth, async (req, res) => {
-  const user = await User.findById(req.userId);
-  if (!user) return res.status(401).json({ error: "Tài khoản không còn tồn tại." });
-  res.json({ user: user.toPublic() });
+app.put("/api/me/password", authLimit, auth, async (req, res) => {
+  const { old, password } = req.body || {};
+  if (typeof old !== "string" || !(await bcrypt.compare(old, req.user.passwordHash))) return res.status(400).json({ error: "Mật khẩu hiện tại không đúng." });
+  if (typeof password !== "string" || password.length < 6 || password.length > 200) return res.status(400).json({ error: "Mật khẩu cần ít nhất 6 ký tự." });
+  const user = await User.findOneAndUpdate({ _id: req.user._id, passwordHash: req.user.passwordHash }, { $set: { passwordHash: await bcrypt.hash(password, 10) }, $inc: { ver: 1 } }, { returnDocument: "after" });
+  if (!user) return res.status(409).json({ error: "Mật khẩu vừa được đổi ở nơi khác. Bạn đăng nhập lại nhé." });
+  res.json({ token: sign(user) });
 });
+
+app.get("/api/me", auth, (req, res) => res.json({ user: req.user.toPublic() }));
 
 app.get("/api/progress", auth, async (req, res) => {
   const p = await Progress.findOne({ user: req.userId });
