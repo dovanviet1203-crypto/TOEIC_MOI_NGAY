@@ -1,5 +1,4 @@
-// Nội dung mẫu cho phần nghe, đọc, ngữ pháp, test đầu vào và thi thử.
-// Mỗi câu: { q, opts, ans, ex } và tùy chọn: say (đoạn đọc), pic (hình), doc (đoạn văn), hide (ẩn chữ đáp án), pics (đáp án là hình).
+// Hình vẽ sẵn cho phần nghe: tranh Part 1, từ đơn, căn phòng và chỗ mèo trốn.
 const P = (() => {
   const pic = (d, vb = "0 0 100 100") => `<svg class="art" viewBox="${vb}" aria-hidden="true">${d}</svg>`;
   const O = {
@@ -33,54 +32,6 @@ const P = (() => {
   const words = (list) => list.map((w, i) => { const o = [...list.filter((x) => x !== w).slice(0, 3)]; const k = i % 4; o.splice(k, 0, w); return { ...N(w), opts: o, pics: true, ans: k, ex: `Từ vừa nghe: ${w}.` }; });
   const sets = { danh: ["ladder", "cup", "umbrella", "key", "box", "chair"], dong: ["sitting", "carrying", "climbing", "pointing"], tinh: ["empty", "full", "stacked", "open"] };
 
-  const part1 = [
-    { pic: office, opts: ["He's closing a window.", "He's typing on a laptop.", "The desk is being painted.", "He's holding a lamp."], ans: 1, ex: "Người đàn ông đang gõ máy tính. C là bẫy “is being + V3”: không có ai đang sơn bàn. A và D dùng vật có trong hình nhưng sai hành động." },
-    { pic: pic(room, "0 0 680 350"), opts: ["Some books are being arranged.", "A woman is sitting at the table.", "Some books have been placed on a shelf.", "The chairs are stacked in a corner."], ans: 2, ex: "Hình không có người nên loại A (đang được sắp xếp) và B. Chỉ có một cái ghế, không xếp chồng, nên loại D." },
-  ].map((x) => ({ q: "Nghe 4 câu, chọn câu mô tả đúng hình", hide: true, say: x.opts.map((o, i) => ["ABCD"[i], o]), ...x }));
-  const p2 = (kind, q, opts, ans, ex) => ({ kind, q: "Nghe câu hỏi, chọn câu trả lời", hide: true, say: [["", q], ...opts.map((o, i) => ["ABC"[i], o])], opts, ans, ex: `“${q}” ${ex}` });
-  const part2 = [
-    p2("Câu When", "When does the training session start?", ["In the main conference room.", "At nine thirty tomorrow.", "Yes, I took the train."], 1, "Hỏi thời gian. A trả lời cho Where, C lặp âm train/training."),
-    p2("Câu Where", "Where should I leave these invoices?", ["On Ms. Park's desk, please.", "Yesterday afternoon.", "He's leaving soon."], 0, "Hỏi nơi chốn. B trả lời cho When, C lặp âm leave/leaving."),
-    p2("Trả lời gián tiếp", "Who's leading the workshop on Friday?", ["It's a great shop.", "At the Friday market.", "The schedule hasn't been posted yet."], 2, "Người đáp chưa biết, nên nói lịch chưa có. Đây là câu trả lời gián tiếp hay gặp."),
-    p2("Đề nghị", "Could you send me the sales report?", ["Sure, I'll do it right away.", "The sale ends today.", "About fifty reporters."], 0, "Câu nhờ vả, đáp Sure là đồng ý. B và C chỉ lặp âm."),
-  ];
-  const group = (say, l) => l.map((x) => ({ say, q: x[0], opts: x[1], ans: x[2], ex: x[3], script: true }));
-  const part3 = group([["Nữ", "Hi, Daniel. The projector in room two isn't working, and my client presentation is at three."], ["Nam", "I can bring you the spare one from the storage room. Do you need anything else?"], ["Nữ", "Could you also print ten copies of the agenda?"], ["Nam", "No problem. I'll do that first and then set up the projector."]], [
-    ["What is the woman's problem?", ["A meeting was canceled.", "Some equipment is not working.", "A client is late.", "A room is too small."], 1, "“The projector isn't working” được nói lại thành “Some equipment is not working”."],
-    ["What does the woman ask the man to do?", ["Print some documents", "Call a client", "Move to another room", "Buy a projector"], 0, "“Print ten copies of the agenda” = “Print some documents”."],
-    ["What will the man most likely do next?", ["Set up a projector", "Greet a client", "Print an agenda", "Clean a storage room"], 2, "Anh ấy nói “I'll do that first”, tức là in chương trình họp trước."],
-  ]);
-  const part4 = group([["Người nói", "Attention, shoppers. Greenway Market will be closing in thirty minutes. Please bring your items to the front registers. And don't forget, starting this Saturday we will be open until ten p.m. on weekends. Visit our service desk to pick up a coupon for your next visit."]], [
-    ["Where is the announcement being made?", ["At an airport", "At a supermarket", "At a library", "At a bank"], 1, "“Shoppers”, “Market”, “registers” cho biết đây là siêu thị."],
-    ["What will change this Saturday?", ["The store's location", "Some prices", "The weekend hours", "The delivery service"], 2, "“Open until ten p.m. on weekends” là đổi giờ mở cửa cuối tuần."],
-    ["What can listeners get at the service desk?", ["A coupon", "A map", "A refund", "A shopping bag"], 0, "“Pick up a coupon for your next visit”."],
-  ]);
-  const mail = "To: All staff\nFrom: Facilities Department\nSubject: Parking area closure\n\nPlease be advised that the north parking area will be closed (1) March 3 to March 7 for repairs. During this time, employees (2) to park in the south lot. (3) If you need special assistance, please contact our office. We apologize for any (4) this may cause.";
-  const part6 = [
-    [["from", "since", "until", "by"], 0, "Cặp “from … to …” chỉ khoảng thời gian."],
-    [["are asked", "asking", "have asked", "ask"], 0, "Nhân viên được yêu cầu, nên dùng bị động."],
-    [["The cafeteria serves lunch daily.", "A shuttle will run between the lot and the main entrance.", "Your parking permit has expired.", "We hired three new drivers."], 1, "Câu trước nói về bãi xe phía nam, nên câu về xe đưa đón nối mạch hợp nhất."],
-    [["inconvenient", "inconveniently", "inconvenience", "more inconvenient"], 2, "Sau “any” cần danh từ: any inconvenience."],
-  ].map(([opts, ans, ex], i) => ({ doc: mail, blank: i + 1, q: `Chọn đáp án cho chỗ trống (${i + 1})`, opts, ans, ex }));
-  const notice = "Riverside Community Center\n\nEvening Photography Class\nTuesdays, 6:30 – 8:30 p.m., April 4 – May 23\nInstructor: Lena Ortiz\n\nThis class is designed for beginners. Participants must bring their own camera; a small number are available to borrow on a first-come, first-served basis. The fee is $80, and members of the center receive a 10 percent discount.\n\nTo register, complete the form on our Web site by March 28. No registrations will be accepted by phone.";
-  const part7 = [
-    ["Bước 1. Nhìn bố cục: đây là dạng đoạn văn nào?", ["Email", "Thông báo tuyển sinh lớp học", "Hóa đơn", "Tin nhắn chat"], 1, "Có tên nơi tổ chức, thời gian, học phí, cách đăng ký. Không có To/From như email."],
-    ["Câu chi tiết: How long is each class session?", ["One hour", "Ninety minutes", "Two hours", "Three hours"], 2, "6:30 đến 8:30 p.m. là hai tiếng."],
-    ["Câu yêu cầu: What are interested people asked to do?", ["Call the center", "Complete an online form", "Visit the instructor", "Send a photograph"], 1, "“Complete the form on our Web site”. Không nhận đăng ký qua điện thoại nên loại A."],
-    ["Câu tìm hiểu sâu: What is suggested about the center?", ["It offers a membership program.", "It sells cameras.", "It is closed on Tuesdays.", "It recently opened."], 0, "“Members of the center receive a 10 percent discount” cho thấy trung tâm có thẻ thành viên."],
-  ].map(([q, opts, ans, ex]) => ({ doc: notice, q, opts, ans, ex }));
-
-  const grammar = {
-    list: ["Các loại từ và vị trí trong câu", "Cấu trúc câu: S + V + O", "To be và động từ thường", "Danh từ số ít, số nhiều, mạo từ", "Đại từ và tính từ sở hữu", "Các thì cơ bản", "Giới từ thời gian và nơi chốn", "So sánh hơn, so sánh nhất"],
-    rows: [["Danh từ", "Sau a, an, the, my, tính từ", "the report"], ["Động từ", "Sau chủ ngữ", "She works"], ["Tính từ", "Trước danh từ, sau to be", "a new office"], ["Trạng từ", "Bổ nghĩa cho động từ, tính từ", "work quickly"]],
-    ex: [["The manager is careful.", "Người quản lý cẩn thận."], ["He drives carefully.", "Anh ấy lái xe cẩn thận."], ["This is a useful tool.", "Đây là một công cụ hữu ích."], ["Our success is important.", "Thành công của chúng ta quan trọng."], ["They quickly finished the work.", "Họ hoàn thành công việc nhanh chóng."]],
-    qs: [["She speaks English ___.", ["fluent", "fluently", "fluency"], 1, "Bổ nghĩa cho động từ “speaks” nên dùng trạng từ."], ["We need a ___ plan.", ["simply", "simplify", "simple"], 2, "Trước danh từ “plan” cần tính từ."], ["The ___ starts at nine.", ["meeting", "meet", "met"], 0, "Sau “the” cần danh từ."], ["The room is ___.", ["cleanly", "clean", "cleaner of"], 1, "Sau “is” dùng tính từ."]].map(([q, opts, ans, ex]) => ({ q, opts, ans, ex })),
-  };
   const spots = [["on the table", 325, 166, "trên bàn"], ["under the table", 325, 262, "dưới bàn"], ["on top of the shelf", 95, 66, "trên nóc kệ"], ["next to the shelf", 186, 264, "bên cạnh kệ"], ["on the chair", 497, 198, "trên ghế"], ["in the box", 610, 222, "trong thùng"]];
-  const five = Q.slice(1, 5).map(([q, opts, ans, ex]) => ({ q, opts, ans, ex }));
-  const tag = (l, part) => l.map((x) => ({ ...x, part }));
-  const exam = [...tag(part1.slice(0, 1), "Part 1"), ...tag(part2.slice(0, 2), "Part 2"), ...tag(part3.slice(0, 2), "Part 3"), ...tag(five.slice(0, 2), "Part 5"), ...tag(part6.slice(0, 1), "Part 6"), ...tag(part7.slice(1, 3), "Part 7")];
-  const vocab = [["agenda", ["ngân sách", "chương trình họp", "hóa đơn", "đồng nghiệp"], 1], ["postpone", ["hoãn lại", "phê duyệt", "tuyển dụng", "mở rộng"], 0], ["reimburse", ["đàm phán", "đặt chỗ", "hoàn trả chi phí", "phân phát"], 2]].map(([w, opts, ans]) => ({ q: `“${w}” nghĩa là gì?`, opts, ans, ex: "" }));
-  const place = [...tag(vocab, "Từ vựng"), ...tag([part1[0], part2[0], part2[2]], "Nghe"), ...tag([five[0], part7[1], part7[3]], "Đọc")];
-  return { art: (k) => pic(O[k]), room: pic(room, "0 0 680 350"), cat, spots, sets, wordsOf: (k) => words(sets[k]), part1, part2, part3, part4, part6, part7, grammar, exam, place };
+  return { has: (k) => k in O, art: (k) => pic(O[k]), room: pic(room, "0 0 680 350"), office, cat, spots, sets, wordsOf: (k) => words(sets[k]) };
 })();

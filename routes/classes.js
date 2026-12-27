@@ -1,149 +1,240 @@
-const crypto = require("crypto");
-const express = require("express");
-const mongoose = require("mongoose");
+const crypto = require("crypto"), express = require("express"), mongoose = require("mongoose");
 const { rateLimit } = require("express-rate-limit");
-const Class = require("../models/Class");
-const User = require("../models/User");
+const Class = require("../models/Class"), User = require("../models/User"), { Work, Seen, Report } = require("../models");
+const Cham = require("../public/cham"), tep = require("../lib/tep"), thu = require("../lib/thu"), xoa = require("../lib/xoa");
+const { loi, str, need, int, list, oid } = require("../lib/loi");
 
 const router = express.Router();
 const KINDS = ["bai-giang", "the-lat", "cau-hoi", "test", "tai-lieu"];
-const ID = /^[a-z0-9]{1,24}$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const ID = /^[a-z0-9]{1,24}$/, ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 6 }, () => ABC[crypto.randomInt(ABC.length)]).join("");
+const newId = () => crypto.randomBytes(5).toString("hex");
+const ident = (v) => { if (typeof v !== "string" || !ID.test(v)) throw loi("Mã nội dung không hợp lệ."); return v; };
+const goalOf = (v) => (v === null || v === undefined || v === "" ? null : int(v, 10, 990, "Điểm TOEIC"));
+const tepOf = (f) => ({ id: oid(f && f.id, "tệp"), name: need(f.name, 200, "Tên tệp"), size: int(f.size, 0, 1e9, "Dung lượng"), mime: str(f.mime, 120, "Loại tệp") });
+const dueOf = (v) => { if (!v) return ""; const d = new Date(v); if (typeof v !== "string" || isNaN(d)) throw loi("Hạn nộp không hợp lệ."); return d.toISOString(); };
 
-class Bad extends Error { constructor(msg, status = 400) { super(msg); this.status = status; this.expose = true; } }
-const str = (v, max, what) => {
-  if (typeof v !== "string") throw new Bad(`${what} không hợp lệ.`);
-  if (v.length > max) throw new Bad(`${what} dài quá ${max} ký tự.`);
-  return v.trim();
-};
-const need = (v, max, what) => { const s = str(v, max, what); if (!s) throw new Bad(`${what} không được để trống.`); return s; };
-const list = (v, max, what) => {
-  if (!Array.isArray(v)) throw new Bad(`${what} không hợp lệ.`);
-  if (v.length > max) throw new Bad(`${what} nhiều nhất là ${max}.`);
-  return v.map((x) => { if (x === null || typeof x !== "object") throw new Bad(`${what} không hợp lệ.`); return x; });
-};
-const ident = (v) => { if (typeof v !== "string" || !ID.test(v)) throw new Bad("Mã nội dung không hợp lệ."); return v; };
-const goalOf = (v) => { if (v === null || v === undefined || v === "") return null; const n = Number(v); if (!Number.isInteger(n) || n < 10 || n > 990) throw new Bad("Điểm TOEIC từ 10 đến 990."); return n; };
-
-// Chỉ giữ đúng các trường trang dùng, để học viên không nhận phải nội dung lạ.
-function cleanTopics(input) {
-  const seen = new Set();
-  const once = (v) => { const k = ident(v); if (seen.has(k)) throw new Bad("Nội dung bị trùng mã."); seen.add(k); return k; };
-  return list(input, 60, "Số chủ đề").map((t) => ({
-    id: once(t.id), name: need(t.name, 200, "Tên chủ đề"),
-    items: list(t.items, 100, "Số mục trong chủ đề").map((x) => {
-      if (!KINDS.includes(x.kind)) throw new Bad("Chức năng của mục không hợp lệ.");
-      const o = { id: once(x.id), kind: x.kind, name: need(x.name, 220, "Tên mục") };
-      if ((x.kind === "bai-giang" || x.kind === "tai-lieu") && x.text !== undefined) o.text = str(x.text, 50000, "Nội dung");
-      if (x.kind === "the-lat" && x.cards !== undefined) o.cards = list(x.cards, 500, "Số thẻ").map((c) => { if (!Array.isArray(c)) throw new Bad("Thẻ không hợp lệ."); return [need(c[0], 300, "Từ"), need(c[1], 500, "Nghĩa")]; });
-      if (x.kind === "cau-hoi" || x.kind === "test") {
-        if (x.qs !== undefined) o.qs = list(x.qs, 200, "Số câu hỏi").map((q) => {
-          if (!Array.isArray(q.opts) || q.opts.length < 2 || q.opts.length > 4) throw new Bad("Mỗi câu cần từ 2 đến 4 đáp án.");
-          const opts = q.opts.map((s) => need(s, 500, "Đáp án"));
-          if (!Number.isInteger(q.ans) || q.ans < 0 || q.ans >= opts.length) throw new Bad("Câu hỏi chưa chọn đáp án đúng.");
-          return { q: need(q.q, 1000, "Câu hỏi"), opts, ans: q.ans, ex: str(q.ex || "", 1000, "Giải thích") };
-        });
-        if (x.kind === "test") { const m = Number(x.min ?? 10); if (!Number.isInteger(m) || m < 1 || m > 180) throw new Bad("Thời gian từ 1 đến 180 phút."); o.min = m; }
-      }
-      return o;
-    }),
-  }));
+function cleanQ(q) {
+  const k = q.k || "tn", o = { k, q: need(q.q, 1000, "Câu hỏi"), ex: str(q.ex || "", 1000, "Giải thích"), pt: q.pt === undefined ? 1 : int(q.pt, 1, 100, "Điểm mỗi câu") };
+  if (k === "tn" || k === "ds") {
+    if (!Array.isArray(q.opts) || q.opts.length < 2 || q.opts.length > 4) throw loi("Mỗi câu cần từ 2 đến 4 đáp án.");
+    o.opts = q.opts.map((s) => need(s, 500, "Đáp án"));
+    if (!Number.isInteger(q.ans) || q.ans < 0 || q.ans >= o.opts.length) throw loi("Câu hỏi chưa chọn đáp án đúng.");
+    o.ans = q.ans;
+  } else if (k === "dien") { o.ans = need(q.ans, 300, "Đáp án"); if (!o.ans.split("/").some((a) => Cham.norm(a))) throw loi("Đáp án không được để trống."); } else if (k === "noi") {
+    if (!Array.isArray(q.pairs) || q.pairs.length < 2 || q.pairs.length > 10) throw loi("Câu nối cần từ 2 đến 10 cặp.");
+    o.pairs = q.pairs.map((p) => { if (!Array.isArray(p)) throw loi("Cặp nối không hợp lệ."); return [need(p[0], 200, "Vế trái"), need(p[1], 200, "Vế phải")]; });
+    if (new Set(o.pairs.map((p) => Cham.norm(p[1]))).size < o.pairs.length) throw loi("Các vế phải cần khác nhau.");
+  } else throw loi("Kiểu câu hỏi không hợp lệ.");
+  if (q.say) o.say = str(q.say, 500, "Câu đọc");
+  if (q.au) o.au = tepOf(q.au);
+  return o;
 }
-function cleanTasks(input, topics) {
-  const ids = new Set(topics.flatMap((t) => t.items.map((x) => x.id)));
-  return list(input, 300, "Số bài giao").filter((t) => ids.has(t.item)).map((t) => {
-    if (t.due && !DAY.test(t.due)) throw new Bad("Hạn nộp không hợp lệ.");
-    return { id: ident(t.id), item: t.item, due: t.due || "" };
+function cleanItem(x, once) {
+  if (!KINDS.includes(x.kind)) throw loi("Chức năng của mục không hợp lệ.");
+  const o = { id: once(x.id), kind: x.kind, name: need(x.name, 220, "Tên mục"), on: x.on !== false };
+  if (x.kind === "bai-giang") {
+    if (x.blocks !== undefined) o.blocks = list(x.blocks, 100, "Số phần trong bài").map((b) => {
+      if (b.t === "chu") return { t: "chu", v: need(b.v, 20000, "Đoạn chữ") };
+      if (b.t === "tep") return { t: "tep", f: tepOf(b.f) };
+      if (b.t === "the") return { t: "the", item: ident(b.item) };
+      if (b.t === "cau") return { t: "cau", q: cleanQ(b.q || {}) };
+      throw loi("Phần này của bài giảng không hợp lệ.");
+    }); else if (x.text) o.blocks = [{ t: "chu", v: need(x.text, 20000, "Nội dung") }];
+  }
+  if (x.kind === "tai-lieu") {
+    if (x.text) o.text = str(x.text, 50000, "Nội dung");
+    if (x.files !== undefined) o.files = list(x.files, 30, "Số tệp").map(tepOf);
+    o.dl = x.dl !== false;
+  }
+  if (x.kind === "the-lat" && x.cards !== undefined) o.cards = list(x.cards, 500, "Số thẻ").map((c) => { if (!Array.isArray(c)) throw loi("Thẻ không hợp lệ."); return [need(c[0], 300, "Từ"), need(c[1], 500, "Nghĩa"), str(c[2] || "", 500, "Ví dụ")]; });
+  if (x.kind === "cau-hoi" || x.kind === "test") { if (x.qs !== undefined) o.qs = list(x.qs, 200, "Số câu hỏi").map(cleanQ); }
+  if (x.kind === "test") {
+    o.min = x.min === undefined ? 10 : int(x.min, 1, 180, "Thời gian (phút)");
+    o.tries = x.tries === undefined ? 0 : int(x.tries, 0, 20, "Số lần làm"); // 0 là không giới hạn
+    o.mixQ = x.mixQ === true; o.mixA = x.mixA === true;
+    o.show = ["ngay", "han", "khong"].includes(x.show) ? x.show : "ngay";
+  }
+  return o;
+}
+function cleanTopics(input) {
+  const seen = new Set(), once = (v) => { const k = ident(v); if (seen.has(k)) throw loi("Nội dung bị trùng mã."); seen.add(k); return k; };
+  return list(input, 60, "Số chủ đề").map((t) => ({ id: once(t.id), name: need(t.name, 200, "Tên chủ đề"), on: t.on !== false, items: list(t.items, 100, "Số mục trong chủ đề").map((x) => cleanItem(x, once)) }));
+}
+const itemsOf = (c) => c.topics.flatMap((t) => t.items);
+function cleanTasks(input, topics, members) {
+  const ids = new Set(topics.flatMap((t) => t.items.map((x) => x.id))), who = new Set(members.map((m) => String(m.user)));
+  return list(input, 300, "Số bài giao").filter((t) => ids.has(t.item)).map((t) => ({ id: ident(t.id), item: t.item, due: dueOf(t.due), late: t.late !== false, to: Array.isArray(t.to) && t.to.length ? t.to.filter((u) => who.has(u)).slice(0, 500) : [] }));
+}
+// Mọi tệp gắn vào lớp phải là tệp của chính giáo viên và thuộc lớp này
+async function checkFiles(topics, cls, owner) {
+  const q = (x) => (x.au ? [x.au.id] : []), ids = [...new Set(topics.flatMap((t) => t.items.flatMap((x) => [...(x.files || []).map((f) => f.id), ...(x.qs || []).flatMap(q), ...(x.blocks || []).flatMap((b) => (b.f ? [b.f.id] : b.q ? q(b.q) : []))])))];
+  if (ids.length && (await tep.files().countDocuments({ _id: { $in: ids.map(tep.id) }, "metadata.owner": owner, "metadata.classes": String(cls) })) !== ids.length) throw loi("Có tệp không còn trên máy chủ. Bạn tải lại tệp đó nhé.");
+}
+const dau = (x) => crypto.createHash("sha1").update(JSON.stringify(x.qs || [])).digest("hex").slice(0, 12);
+const cuaToi = (c, item, uid) => c.tasks.filter((t) => t.item === item && (!t.to.length || t.to.includes(uid)));
+const hanCua = (c, item, uid) => { const l = cuaToi(c, item, uid).filter((t) => t.due); return l.length ? l.reduce((a, b) => (a.due > b.due ? a : b)) : null; };
+function thayDapAn(c, x, uid) { if (x.kind !== "test" || !x.show || x.show === "ngay") return true; if (x.show === "khong") return false; const t = hanCua(c, x.id, uid); return !t || new Date(t.due) < new Date(); }
+const giau = (q, i) => { const { ans, ex, pairs, ...o } = q; if (pairs) { o.left = pairs.map((p) => p[0]); o.right = pairs.map((p) => p[1]).sort((a, b) => dauChu(a + i).localeCompare(dauChu(b + i))); } return o; };
+const dauChu = (s) => crypto.createHash("md5").update(s).digest("hex");
+const nopRa = (w) => ({ id: String(w._id), uid: String(w.user), name: w.name, item: w.item, title: w.title, ok: w.ok, n: w.n, wrong: w.wrong, late: !!w.late, at: w.at });
+
+async function views(l, uid) {
+  if (!l.length) return [];
+  const ids = l.map((c) => c._id), mine = l.filter((c) => String(c.owner) === uid), people = [...new Set(mine.flatMap((c) => [...c.members, ...c.waiting].map((m) => String(m.user))))];
+  const [works, seen, users, an] = await Promise.all([Work.find({ class: { $in: ids } }, { picks: 0 }).sort({ at: -1 }).limit(20000).lean(), Seen.find({ class: { $in: ids } }).lean(), User.find({ _id: { $in: people } }, { lastAt: 1, avatar: 1 }).lean(), tep.files().find({ "metadata.classes": { $in: ids.map(String) }, "metadata.hidden": true }, { projection: { "metadata.classes": 1 } }).toArray()]);
+  const info = new Map(users.map((u) => [String(u._id), u]));
+  return l.map((c) => {
+    const own = String(c.owner) === uid, k = String(c._id), hide = c.suspended && !own;
+    const who = (m) => ({ id: String(m.user), name: m.name, at: m.at, last: (info.get(String(m.user)) || {}).lastAt || null, avatar: (info.get(String(m.user)) || {}).avatar || "" });
+    const topics = hide ? [] : own ? c.topics.map((t) => ({ ...t, items: t.items.map((x) => (x.qs ? { ...x, h: dau(x) } : x)) })) : c.topics.filter((t) => t.on !== false).map((t) => ({ ...t, items: t.items.filter((x) => x.on !== false).map((x) => (x.qs ? { ...x, h: dau(x), qs: x.kind === "test" ? x.qs.map(giau) : x.qs } : x)) }));
+    const ws = works.filter((w) => String(w.class) === k), sn = seen.filter((s) => String(s.class) === k);
+    return {
+      id: k, owner: String(c.owner), ownerName: c.ownerName, self: c.self, name: c.name, desc: c.desc || "", goal: c.goal, rev: c.rev, ended: c.ended, suspended: c.suspended, approve: c.approve, openScores: c.openScores,
+      code: own ? c.code || "" : "", topics, tasks: hide ? [] : own ? c.tasks : c.tasks.filter((t) => !t.to.length || t.to.includes(uid)).map(({ to, ...t }) => ({ ...t, to: [] })), posts: hide ? [] : c.posts,
+      count: c.members.length, members: own ? c.members.map(who) : [], waiting: own ? c.waiting.map(who) : [],
+      scores: ws.filter((w) => own || String(w.user) === uid).map(nopRa),
+      board: !own && c.openScores ? ws.map((w) => ({ uid: String(w.user), name: w.name, item: w.item, title: w.title, ok: w.ok, n: w.n, late: !!w.late, at: w.at })) : [],
+      hidden: an.filter((f) => f.metadata.classes.includes(k)).map((f) => String(f._id)),
+      seen: sn.filter((s) => own || String(s.user) === uid).map((s) => ({ u: String(s.user), k: s.key })),
+      feedback: c.feedback.filter((f) => own || String(f.user) === uid).map((f) => ({ u: String(f.user), text: f.text, at: f.at })),
+    };
   });
 }
-
-// Dữ liệu gửi về: học viên không thấy mã lớp, danh sách lớp, điểm bạn khác và đáp án của test nhanh.
-function view(c, userId) {
-  const own = String(c.owner) === userId;
-  const topics = own ? c.topics : c.topics.map((t) => ({ ...t, items: t.items.map((x) => (x.kind === "test" && x.qs ? { ...x, qs: x.qs.map(({ q, opts }) => ({ q, opts })) } : x)) }));
-  return {
-    id: String(c._id), owner: String(c.owner), ownerName: c.ownerName, self: c.self, name: c.name, goal: c.goal, rev: c.rev,
-    code: own ? c.code || "" : "", topics, tasks: c.tasks, posts: c.posts,
-    members: own ? c.members.map((m) => ({ id: String(m.user), name: m.name })) : [],
-    scores: own ? c.scores : c.scores.filter((s) => s.uid === userId),
-  };
-}
-const oid = (v) => { if (typeof v !== "string" || !/^[a-f0-9]{24}$/.test(v)) throw new Bad("Không tìm thấy lớp.", 404); return new mongoose.Types.ObjectId(v); };
-async function owned(req) {
-  const c = await Class.findOne({ _id: oid(req.params.id), owner: req.userId }).lean();
-  if (!c) throw new Bad("Không tìm thấy lớp.", 404);
-  return c;
-}
-const account = async (req) => { const u = await User.findById(req.userId).lean(); if (!u) throw new Bad("Tài khoản không còn tồn tại.", 401); return u; };
-
+const view = async (c, uid) => (await views([c], uid))[0];
+async function owned(req) { const c = await Class.findOne({ _id: oid(req.params.id, "lớp"), owner: req.userId }).lean(); if (!c) throw loi("Không tìm thấy lớp.", 404); return c; }
+const joined = async (req) => { const c = await Class.findOne({ _id: oid(req.params.id, "lớp"), "members.user": req.userId }).lean(); if (!c || c.suspended) throw loi("Bạn không ở trong lớp này.", 404); return c; };
 const joinLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, keyGenerator: (req) => req.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Bạn nhập mã quá nhiều lần, vui lòng đợi 15 phút." } });
+const reportLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, keyGenerator: (req) => req.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Bạn báo cáo quá nhiều lần, vui lòng đợi 15 phút." } });
+async function taoLop(data) { for (let i = 0; ; i++) try { return await Class.create(data.self ? data : { ...data, code: newCode() }); } catch (e) { if (e.code !== 11000 || i > 4) throw e; } }
+async function duocTao(req, self) {
+  const u = req.user;
+  if (!self && u.role !== "teacher") throw loi("Chỉ giáo viên tạo được lớp có mã.", 403);
+  if (!self && u.pending) throw loi("Tài khoản giáo viên của bạn đang chờ duyệt.", 403);
+  if ((await Class.countDocuments({ owner: u._id })) >= 100) throw loi("Bạn đã có 100 lớp, xóa bớt để tạo thêm.");
+}
 
 router.get("/", async (req, res) => {
-  const l = await Class.find({ $or: [{ owner: req.userId }, { "members.user": req.userId }] }).sort({ createdAt: 1 }).lean();
-  res.json({ classes: l.map((c) => view(c, req.userId)) });
+  const [l, w] = await Promise.all([Class.find({ $or: [{ owner: req.userId }, { "members.user": req.userId }] }).sort({ createdAt: 1 }).lean(), Class.find({ "waiting.user": req.userId }, { name: 1, ownerName: 1 }).lean()]);
+  res.json({ classes: await views(l, req.userId), waits: w.map((c) => ({ id: String(c._id), name: c.name, ownerName: c.ownerName })) });
 });
-
 router.post("/", async (req, res) => {
-  const b = req.body || {}, u = await account(req), self = b.self === true;
-  if (!self && u.role !== "teacher") throw new Bad("Chỉ giáo viên tạo được lớp có mã.", 403);
-  if ((await Class.countDocuments({ owner: u._id })) >= 100) throw new Bad("Bạn đã có 100 lớp, xóa bớt để tạo thêm.");
-  const data = { owner: u._id, ownerName: u.name, self, name: need(b.name, 80, "Tên lớp"), goal: goalOf(b.goal) };
-  for (let i = 0; ; i++) {
-    try {
-      const c = await Class.create(self ? data : { ...data, code: newCode() });
-      return res.status(201).json({ class: view(c.toObject(), req.userId) });
-    } catch (e) { if (e.code !== 11000 || i > 4) throw e; } // trùng mã lớp thì thử mã khác
-  }
+  const b = req.body || {}, self = b.self === true;
+  await duocTao(req, self);
+  const c = await taoLop({ owner: req.user._id, ownerName: req.user.name, self, name: need(b.name, 80, "Tên lớp"), desc: str(b.desc || "", 500, "Mô tả"), goal: goalOf(b.goal) });
+  res.status(201).json({ class: await view(c.toObject(), req.userId) });
 });
-
 router.post("/join", joinLimit, async (req, res) => {
-  const u = await account(req);
-  if (u.role === "teacher" || u.role === "admin") throw new Bad("Chỉ học viên vào lớp bằng mã được.", 403);
-  const code = str((req.body || {}).code, 20, "Mã lớp").toUpperCase(), c = await Class.findOne({ code, self: false }).lean();
-  if (!code || !c) throw new Bad("Không tìm thấy lớp có mã này.", 404);
-  await Class.updateOne({ _id: c._id, "members.user": { $ne: u._id }, "members.499": { $exists: false } }, { $push: { members: { user: u._id, name: u.name } } });
+  const u = req.user;
+  if (u.role !== "student") throw loi("Chỉ học viên vào lớp bằng mã được.", 403);
+  const code = str((req.body || {}).code, 20, "Mã lớp").toUpperCase(), c = code && await Class.findOne({ code, self: false }).lean();
+  if (!c || c.suspended) throw loi("Không tìm thấy lớp có mã này.", 404);
+  if (c.ended) throw loi("Lớp này đã kết thúc.", 409);
+  const inside = c.members.some((m) => String(m.user) === req.userId);
+  if (!inside && c.approve) {
+    await Class.updateOne({ _id: c._id, "waiting.user": { $ne: u._id }, "waiting.499": { $exists: false } }, { $push: { waiting: { user: u._id, name: u.name } } });
+    return res.status(202).json({ waiting: { id: String(c._id), name: c.name, ownerName: c.ownerName } });
+  }
+  await Class.updateOne({ _id: c._id, "members.user": { $ne: u._id }, "members.499": { $exists: false } }, { $push: { members: { user: u._id, name: u.name } }, $pull: { waiting: { user: u._id } } });
   const after = await Class.findOne({ _id: c._id, "members.user": u._id }).lean();
-  if (!after) throw new Bad("Lớp đã đủ 500 học viên.");
-  res.json({ class: view(after, req.userId) });
+  if (!after) throw loi("Lớp đã đủ 500 học viên.");
+  res.json({ class: await view(after, req.userId) });
 });
+// Học viên tự rời lớp hoặc hủy yêu cầu vào lớp. Bài đã nộp vẫn giữ cho giáo viên.
+router.post("/:id/leave", async (req, res) => { await Class.updateOne({ _id: oid(req.params.id, "lớp") }, { $pull: { members: { user: req.user._id }, waiting: { user: req.user._id } } }); res.json({ ok: true }); });
 
-// Giáo viên sửa tên, chủ đề, bài giao. rev phải khớp bản đang có trên máy chủ.
+// Giáo viên sửa lớp. rev phải khớp bản đang có trên máy chủ.
 router.put("/:id", async (req, res) => {
-  const b = req.body || {}, _id = oid(req.params.id), topics = cleanTopics(b.topics);
-  const set = { name: need(b.name, 80, "Tên lớp"), goal: goalOf(b.goal), topics, tasks: cleanTasks(b.tasks, topics) };
-  if (!Number.isInteger(b.rev)) throw new Bad("Thiếu phiên bản lớp.");
-  const c = await Class.findOneAndUpdate({ _id, owner: req.userId, rev: b.rev }, { $set: set, $inc: { rev: 1 } }, { returnDocument: "after" }).lean();
-  if (!c) { await owned(req); throw new Bad("Lớp vừa được sửa ở nơi khác.", 409); }
-  res.json({ rev: c.rev });
+  const b = req.body || {}, c = await owned(req), topics = cleanTopics(b.topics);
+  if (!Number.isInteger(b.rev)) throw loi("Thiếu phiên bản lớp.");
+  await checkFiles(topics, c._id, req.userId);
+  const set = { name: need(b.name, 80, "Tên lớp"), desc: str(b.desc || "", 500, "Mô tả"), goal: goalOf(b.goal), approve: b.approve === true, openScores: b.openScores === true, topics, tasks: cleanTasks(b.tasks, topics, c.members) };
+  const a = await Class.findOneAndUpdate({ _id: c._id, owner: req.userId, rev: b.rev }, { $set: set, $inc: { rev: 1 } }, { returnDocument: "after" }).lean();
+  if (!a) throw loi("Lớp vừa được sửa ở nơi khác.", 409);
+  res.json({ rev: a.rev });
 });
+router.delete("/:id", async (req, res) => { const c = await owned(req); await xoa.lop(c._id); res.json({ ok: true }); });
+router.post("/:id/code", async (req, res) => {
+  const c = await owned(req); if (c.self) throw loi("Lớp tự học không có mã.");
+  for (let i = 0; ; i++) try { const code = newCode(); await Class.updateOne({ _id: c._id }, { $set: { code } }); return res.json({ code }); } catch (e) { if (e.code !== 11000 || i > 4) throw e; }
+});
+router.post("/:id/copy", async (req, res) => {
+  const c = await owned(req); await duocTao(req, c.self);
+  const n = await taoLop({ owner: c.owner, ownerName: c.ownerName, self: c.self, name: (c.name.slice(0, 70) + " (bản sao)"), desc: c.desc, goal: c.goal, approve: c.approve, openScores: c.openScores, topics: c.topics });
+  await tep.chepLop(c._id, n._id);
+  res.status(201).json({ class: await view(n.toObject(), req.userId) });
+});
+router.post("/:id/end", async (req, res) => { const c = await owned(req), ended = (req.body || {}).ended === true; await Class.updateOne({ _id: c._id }, { $set: { ended } }); res.json({ ended }); });
 
-router.delete("/:id", async (req, res) => { const c = await owned(req); await Class.deleteOne({ _id: c._id, owner: req.userId }); res.json({ ok: true }); });
-
+/* Thông báo */
 router.post("/:id/posts", async (req, res) => {
-  const c = await owned(req), p = { by: c.ownerName, at: new Date(), text: need((req.body || {}).text, 1000, "Thông báo") };
+  const c = await owned(req), b = req.body || {}, p = { id: newId(), by: c.ownerName, at: new Date(), title: str(b.title || "", 120, "Tiêu đề"), text: need(b.text, 2000, "Thông báo"), pin: false };
+  if (b.mail === true && !thu.ready()) throw loi("Web chưa bật gửi email nên chưa gửi kèm được.", 503);
   await Class.updateOne({ _id: c._id }, { $push: { posts: { $each: [p], $slice: -200 } } });
   res.status(201).json({ post: p });
+  if (b.mail === true) for (const u of await User.find({ _id: { $in: c.members.map((m) => m.user) }, locked: { $ne: true } }, { email: 1 }).lean()) await thu.send(u.email, `${c.name}: ${p.title || "thông báo mới"}`, `${p.text}\n\n${c.ownerName}\nMở lớp: ${thu.url}/#/${c._id}`).catch((e) => console.error("Gửi thông báo lỗi:", e.message));
 });
+router.patch("/:id/posts/:pid", async (req, res) => {
+  const c = await owned(req), b = req.body || {}, set = {};
+  if (b.pin !== undefined) set["posts.$.pin"] = b.pin === true;
+  if (b.text !== undefined) { set["posts.$.text"] = need(b.text, 2000, "Thông báo"); set["posts.$.title"] = str(b.title || "", 120, "Tiêu đề"); }
+  const r = Object.keys(set).length && await Class.updateOne({ _id: c._id, "posts.id": ident(req.params.pid) }, { $set: set });
+  if (!r || !r.matchedCount) throw loi("Không tìm thấy thông báo.", 404); res.json({ ok: true });
+});
+router.delete("/:id/posts/:pid", async (req, res) => { const c = await owned(req); await Class.updateOne({ _id: c._id }, { $pull: { posts: { id: ident(req.params.pid) } } }); res.json({ ok: true }); });
 
+/* Học viên */
+router.post("/:id/members/:user", async (req, res) => {
+  const c = await owned(req), u = oid(req.params.user, "học viên"), w = c.waiting.find((m) => String(m.user) === u);
+  if (!w) throw loi("Học viên này không còn chờ duyệt.", 404);
+  const r = await Class.updateOne({ _id: c._id, "waiting.user": u, "members.user": { $ne: u }, "members.499": { $exists: false } }, { $pull: { waiting: { user: u } }, $push: { members: { user: u, name: w.name } } });
+  if (!r.modifiedCount) throw loi("Lớp đã đủ 500 học viên."); res.json({ ok: true });
+});
 router.delete("/:id/members/:user", async (req, res) => {
-  const c = await owned(req);
-  await Class.updateOne({ _id: c._id }, { $pull: { members: { user: oid(req.params.user) } } });
+  const c = await owned(req), u = new mongoose.Types.ObjectId(oid(req.params.user, "học viên"));
+  await Class.updateOne({ _id: c._id }, { $pull: { members: { user: u }, waiting: { user: u }, feedback: { user: u } } }); res.json({ ok: true });
+});
+router.put("/:id/feedback/:user", async (req, res) => {
+  const c = await owned(req), user = oid(req.params.user, "học viên"), text = str((req.body || {}).text, 2000, "Nhận xét");
+  if (!c.members.some((m) => String(m.user) === user)) throw loi("Không tìm thấy học viên.", 404);
+  await Class.updateOne({ _id: c._id }, { $pull: { feedback: { user } } });
+  if (text) await Class.updateOne({ _id: c._id }, { $push: { feedback: { user, text, at: new Date() } } });
   res.json({ ok: true });
 });
 
-// Học viên nộp bài: máy chủ chấm. picks[i] là đáp án câu i, null nếu bỏ trống.
+/* Bài làm. picks[i] là câu trả lời của câu i, null nếu bỏ trống. h là dấu của bản đề đang làm. */
 router.post("/:id/scores", async (req, res) => {
-  const b = req.body || {}, c = await Class.findOne({ _id: oid(req.params.id), "members.user": req.userId }).lean();
-  if (!c) throw new Bad("Bạn không ở trong lớp này.", 404);
-  const x = c.topics.flatMap((t) => t.items).find((i) => i.id === b.item && i.qs && i.qs.length);
-  if (!x) throw new Bad("Bài này không còn trong lớp.", 404);
-  if (!Array.isArray(b.picks) || !Array.isArray(b.qs)) throw new Bad("Bài nộp không hợp lệ.");
-  if (b.qs.length !== x.qs.length || x.qs.some((q, i) => b.qs[i] !== [q.q, ...q.opts].join("\n"))) throw new Bad("Giáo viên vừa sửa bài này. Bạn mở lại bài để làm bản mới nhé.", 409);
-  const s = { uid: req.userId, name: c.members.find((m) => String(m.user) === req.userId).name, item: x.id, title: x.name, ok: x.qs.filter((q, i) => b.picks[i] === q.ans).length, n: x.qs.length, at: new Date() };
-  await Class.updateOne({ _id: c._id }, { $push: { scores: { $each: [s], $position: 0, $slice: 3000 } } });
-  res.status(201).json({ score: s, qs: x.qs });
+  const b = req.body || {}, c = await joined(req), uid = req.userId;
+  if (c.ended) throw loi("Lớp đã kết thúc nên không nộp thêm bài được.", 409);
+  const t = c.topics.find((y) => y.on !== false && y.items.some((i) => i.id === b.item)), x = t && t.items.find((i) => i.id === b.item && i.on !== false && i.qs && i.qs.length);
+  if (!x) throw loi("Bài này không còn trong lớp.", 404);
+  if (!Array.isArray(b.picks) || b.picks.length > x.qs.length) throw loi("Bài nộp không hợp lệ.");
+  if (b.h !== dau(x)) throw loi("Giáo viên vừa sửa bài này. Bạn mở lại bài để làm bản mới nhé.", 409);
+  if (x.tries && (await Work.countDocuments({ class: c._id, user: uid, item: x.id })) >= x.tries) throw loi(`Bạn đã làm đủ ${x.tries} lần.`, 403);
+  const han = hanCua(c, x.id, uid), late = !!han && new Date(han.due) < new Date();
+  if (late && !han.late) throw loi("Bài này đã hết hạn nộp.", 403);
+  const picks = x.qs.map((q, i) => { const p = b.picks[i]; return q.k === "dien" ? (typeof p === "string" ? p.slice(0, 300) : null) : q.k === "noi" ? (Array.isArray(p) ? q.pairs.map((_, k) => (typeof p[k] === "string" ? p[k].slice(0, 200) : null)) : null) : Number.isInteger(p) ? p : null; });
+  const w = await Work.create({ class: c._id, user: uid, name: c.members.find((m) => String(m.user) === uid).name, item: x.id, title: x.name, ...Cham.bai(x.qs, picks), picks, h: dau(x), late });
+  res.status(201).json({ score: nopRa(w), qs: thayDapAn(c, x, uid) ? x.qs : null });
 });
-
+router.get("/:id/scores/:work", async (req, res) => {
+  const c = await Class.findOne({ _id: oid(req.params.id, "lớp"), $or: [{ owner: req.userId }, { "members.user": req.userId, suspended: false }] }).lean(), own = c && String(c.owner) === req.userId;
+  const w = c && await Work.findOne({ _id: oid(req.params.work, "bài nộp"), class: c._id, ...(own ? {} : { user: req.userId }) }).lean(), x = w && itemsOf(c).find((i) => i.id === w.item);
+  if (!w) throw loi("Không tìm thấy bài nộp.", 404);
+  if (!x || w.h !== dau(x)) throw loi("Bài này đã được sửa sau khi nộp nên không xem lại từng câu được.", 409);
+  if (!own && !thayDapAn(c, x, req.userId)) throw loi(x.show === "khong" ? "Giáo viên không mở đáp án cho bài này." : "Đáp án mở sau hạn nộp.", 403);
+  res.json({ score: nopRa(w), picks: w.picks, qs: x.qs });
+});
+// Đánh dấu đã học xong bài giảng hoặc đã thuộc bộ thẻ
+router.post("/:id/seen", async (req, res) => {
+  const c = await joined(req), key = ident((req.body || {}).key);
+  if (!itemsOf(c).some((x) => x.id === key)) throw loi("Mục này không còn trong lớp.", 404);
+  await Seen.updateOne({ class: c._id, user: req.userId, key }, { $setOnInsert: { at: new Date() } }, { upsert: true }); res.json({ ok: true });
+});
+router.post("/:id/report", reportLimit, async (req, res) => {
+  const c = await joined(req), b = req.body || {}, text = need(b.text, 500, "Lý do");
+  const f = b.file && itemsOf(c).flatMap((x) => [...(x.files || []), ...(x.blocks || []).filter((k) => k.f).map((k) => k.f)]).find((y) => y.id === b.file);
+  await Report.create({ by: req.user._id, byName: req.user.name, kind: "lop", class: c._id, title: c.name, file: f ? f.id : undefined, fileName: f ? f.name : undefined, text });
+  res.status(201).json({ ok: true });
+});
 module.exports = router;
