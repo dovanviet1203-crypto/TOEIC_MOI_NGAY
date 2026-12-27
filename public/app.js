@@ -319,9 +319,9 @@ function render() {
   const f = document.activeElement && document.activeElement.id;
   route(); SRC = null;
   document.body.classList.toggle("out", !!R.land); document.body.classList.toggle("on", !R.land); document.body.classList.toggle("guest", !S.user); document.body.classList.toggle("home", !!R.s && !!R.s.solo);
-  if (R.land) { landing(); document.title = "TOEIC mỗi ngày"; paintTheme(); if (R.reset && !$("dlg").open) popup("reset", R.reset); sauVe(); return; }
+  if (R.land) { landing(); CUON.hen(); document.title = "TOEIC mỗi ngày"; paintTheme(); if (R.reset && !$("dlg").open) popup("reset", R.reset); sauVe(); return; }
   if (!READY) { const s = { name: "Lớp của bạn", solo: true, cats: [["", [["lop", "Lớp của bạn", "book", ""]]]] }; R = { ...R, sp: "home", s, ch: "lop", v: "lop", c: s.cats[0][1][0] }; document.body.classList.add("home"); }
-  shell(); paintTheme(); const fid = FID; FID = "v";
+  MEO.dan(null); shell(); paintTheme(); const fid = FID; FID = "v";
   $("view").innerHTML = `<div class="in ${(V.wide = false, "")}">${READY ? VIEW[R.v]() : LERR ? empty("wrong", "Chưa tải được lớp của bạn", esc(LERR), btn("b-boot", "boot", "Thử lại", "pri")) : '<p class="lead" role="status">Đang tải lớp của bạn…</p>'}</div>`;
   FID = fid; $("view").firstChild.classList.toggle("wide", !!V.wide); hydrate();
   if (f && $(f) && !$(f).disabled) $(f).focus({ preventScroll: true });
@@ -428,10 +428,10 @@ function game(hint) {
 }
 function landing() {
   if ($("l-steps").innerHTML) return;
-  document.querySelector(".l-play").innerHTML = I.sound; game(); stepTo(2); tryQ();
+  document.querySelector(".l-play").innerHTML = I.sound; game(); stepTo(0); tryQ(); CUON.mo();
 }
 function stepTo(n) {
-  $("l-steps").innerHTML = SYS.map((s, i) => `<button class="l-step ${i === n ? "on" : ""}" id="ls-${i}" style="--n:${i}" data-act="lstep" data-arg="${i}" aria-pressed="${i === n}">${s[1]}${i === n ? P.cat : ""}</button>`).join("");
+  $("l-steps").innerHTML = SYS.map((s, i) => `<button class="l-step ${i === n ? "on" : ""}" id="ls-${i}" style="--n:${i}" data-act="lstep" data-arg="${i}" aria-pressed="${i === n}">${s[1]}${i === n && (MEO.an || MEO.hong || CUON.giam) ? P.cat : ""}</button>`).join("");
   $("l-what").innerHTML = `<b>${SYS[n][2]}:</b> ${SYS[n][3]}`;
 }
 const TRY = { q: "The meeting has been ___ until next Monday.", opts: ["postpone", "postponed", "postponing"], ans: 1, ex: "Sau “has been” cần V3, vì cuộc họp bị hoãn." };
@@ -446,7 +446,7 @@ Object.assign(ACT, {
   gsay: () => sayWord("The cat is " + HIDE[G.at][0] + "."),
   gnext() { let n; do n = Math.floor(Math.random() * HIDE.length); while (n === G.at); G.at = n; G.seek = true; game("Nghe rồi bấm chỗ mèo trốn"); ACT.gsay(); $("g-0").focus({ preventScroll: true }); },
   gspot(i) { if (!G.seek) return +i === G.at ? ACT.gnext() : $("g-next").focus(); if (+i === G.at) { G.seek = false; $("g-next").textContent = "Chơi tiếp"; return game("Đúng rồi, mèo ở " + HIDE[G.at][1]); } const b = $("g-" + i); b.classList.remove("n"); void b.offsetWidth; b.classList.add("n"); $("g-hint").textContent = "Không có ở đây, thử chỗ khác nhé"; },
-  lstep(n) { stepTo(+n); $("ls-" + n).focus({ preventScroll: true }); }, ltry(n) { tryQ(+n); $("l-more").focus({ preventScroll: true }); },
+  lstep(n) { CUON.toi(+n); }, ltry(n) { tryQ(+n); $("l-more").focus({ preventScroll: true }); },
   play: () => toggle(SRC), back5() { if (!PL) return start(SRC); if (PL.el) { PL.el.currentTime = Math.max(0, PL.el.currentTime - 5); return plPaint(); } let t = 5 - (PL.on ? (Date.now() - PL.t0) / 1000 : 0); while (t > 0 && PL.i > 0) t -= est(PL.segs[--PL.i]); PL.on = true; PL.tok = null; speechSynthesis.cancel(); speak(PL); plPaint(); },
   rate(x) { RATE = +x; if (PL && PL.el) PL.el.playbackRate = RATE; else if (PL && PL.on) { PL.tok = null; speechSynthesis.cancel(); speak(PL); } document.querySelectorAll(".player .seg button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.arg === RATE)); },
   say: (t) => sayWord(t), flip: () => $("card").classList.toggle("on"), prev: () => step(-1), next: () => step(1), edit() { V.edit = !V.edit; render(); },

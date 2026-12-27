@@ -41,22 +41,27 @@
     </div>
   </header>
   <main>
-    <section class="l-sec">
-      <h2>Leo từng bậc, bắt đầu ở đâu cũng được</h2>
-      <p class="l-sub">Bấm một bậc để xem học gì. Chưa biết mình ở đâu thì làm test thử sau khi vào lớp.</p>
-      <div class="l-steps" id="l-steps"></div>
-      <p class="l-what" id="l-what" role="status"></p>
+    <section class="l-leo" id="l-leo">
+      <div class="l-ghim">
+        <div class="l-troi" aria-hidden="true"><i class="l-mt"></i>
+          <svg class="l-lop" data-xa="4" viewBox="0 0 1600 400" preserveAspectRatio="none"><path d="M0 400V230Q180 120 380 210T760 170T1140 200T1600 120V400z"/></svg>
+          <svg class="l-lop" data-xa="11" viewBox="0 0 1600 400" preserveAspectRatio="none"><path d="M0 400V310Q240 210 470 290T930 270T1330 250T1600 290V400z"/></svg>
+          <svg class="l-lop l-may" data-xa="20" viewBox="0 0 1600 400"><path d="M810 190a34 34 0 0 1 62-18 44 44 0 0 1 80 18 26 26 0 0 1 0 52H816a26 26 0 0 1-6-52zM1010 70a26 26 0 0 1 48-14 34 34 0 0 1 62 14 20 20 0 0 1 0 40h-104a20 20 0 0 1-6-40z"/></svg></div>
+        <div class="l-chu"><h2>Leo từng bậc, bắt đầu ở đâu cũng được</h2>
+        <p class="l-what" id="l-what" role="status"></p></div>
+        <div class="l-steps" id="l-steps"></div>
+      </div>
     </section>
     <section class="l-tint"><div class="l-sec l-two">
-      <div><h2>Sai ở đâu, hiểu ngay ở đó</h2><p class="l-sub">Mỗi câu đều có giải thích ngắn. Câu sai tự vào sổ để bạn làm lại cho đến khi đúng.</p></div>
-      <div class="l-try" id="l-try"></div>
+      <div data-hien><h2>Sai ở đâu, hiểu ngay ở đó</h2><p class="l-sub">Mỗi câu đều có giải thích ngắn. Câu sai tự vào sổ để bạn làm lại cho đến khi đúng.</p></div>
+      <div data-hien style="--i:2" class="l-try" id="l-try"></div>
     </div></section>
     <section class="l-sec">
-      <h2>Ba cách học, dùng cùng lúc được</h2>
+      <h2 data-hien>Ba cách học, dùng cùng lúc được</h2>
       <div class="l-ways">
-        <div><h3>Lớp TOEIC có sẵn</h3><p>Bấm tham gia là học. Làm test thử, chọn mục tiêu, bài học mở ra theo mức điểm đó.</p></div>
-        <div><h3>Lớp của giáo viên</h3><p>Nhập mã lớp để vào. Bài giảng, thẻ từ và bài kiểm tra do giáo viên soạn.</p></div>
-        <div><h3>Lớp tự học</h3><p>Tự tạo chủ đề, đưa tài liệu của bạn vào, làm thẻ lật và test nhanh từ đó.</p></div>
+        <div data-hien style="--i:1"><h3>Lớp TOEIC có sẵn</h3><p>Bấm tham gia là học. Làm test thử, chọn mục tiêu, bài học mở ra theo mức điểm đó.</p></div>
+        <div data-hien style="--i:2"><h3>Lớp của giáo viên</h3><p>Nhập mã lớp để vào. Bài giảng, thẻ từ và bài kiểm tra do giáo viên soạn.</p></div>
+        <div data-hien style="--i:3"><h3>Lớp tự học</h3><p>Tự tạo chủ đề, đưa tài liệu của bạn vào, làm thẻ lật và test nhanh từ đó.</p></div>
       </div>
     </section>
     <section class="l-end"><div><h2>Hôm nay học 8 từ đầu tiên nhé?</h2><button class="btn l-white" data-act="register">Đăng ký miễn phí</button></div></section>
@@ -90,6 +95,7 @@
 <script src="thuong.js"></script>
 <script src="meo.js"></script>
 <script src="app.js"></script>
+<script src="cuon.js"></script>
 <script src="linhvat.js"></script>
 <script src="toeic.js"></script>
 <script src="lop.js"></script>

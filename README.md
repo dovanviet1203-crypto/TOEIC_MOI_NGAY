@@ -28,7 +28,7 @@ Mật khẩu được ghi vào `tai-khoan-thu.md` (không đẩy lên GitHub). C
 
 ## Công nghệ
 
-- Giao diện: HTML/CSS/JS thuần trong `public/`: `app.js` (phần chung, trang chủ, đăng nhập), `toeic.js` (lớp TOEIC), `lop.js` và `bai-thi.js` (lớp giáo viên và tự học), `quantri.js` và `quantri-goc.js` (quản trị), `meo.js` và `linhvat.js` (mèo 3D và cửa hàng), `cham.js`, `thuong.js` (chấm bài, phần thưởng, dùng chung với máy chủ)
+- Giao diện: HTML/CSS/JS thuần trong `public/`: `app.js` (phần chung, trang chủ, đăng nhập), `toeic.js` (lớp TOEIC), `lop.js` và `bai-thi.js` (lớp giáo viên và tự học), `quantri.js` và `quantri-goc.js` (quản trị), `meo.js` và `linhvat.js` (mèo 3D và cửa hàng), `cuon.js` (cảnh cuộn leo bậc ở trang chủ), `cham.js`, `thuong.js` (chấm bài, phần thưởng, dùng chung với máy chủ)
 - Mèo 3D dùng three.js, đã gói sẵn ở `public/vendor/three.js`. Gói lại bằng `npm run goi-3d`
 - Đọc Word bằng mammoth, đọc Excel bằng jszip. Tạo lại tệp mẫu bằng `npm run tao-mau`
 - Nội dung ban đầu: `data/`, tự nạp vào database trong lần chạy đầu
