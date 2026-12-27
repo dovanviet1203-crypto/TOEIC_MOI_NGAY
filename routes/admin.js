@@ -1,7 +1,7 @@
 const crypto = require("crypto"), express = require("express"), bcrypt = require("bcryptjs");
 const User = require("../models/User"), Class = require("../models/Class"), Progress = require("../models/Progress");
 const { Work, Day, Bank, Word, Exam, Run, Media, Report, Log } = require("../models");
-const caiDat = require("../lib/cai-dat"), thu = require("../lib/thu"), tep = require("../lib/tep"), xoa = require("../lib/xoa"), { ghi } = caiDat;
+const caiDat = require("../lib/cai-dat"), goc = require("../lib/goc"), thu = require("../lib/thu"), tep = require("../lib/tep"), xoa = require("../lib/xoa"), { ghi } = caiDat;
 const { loi, str, need, int, list, oid, like } = require("../lib/loi"), { guiDatLai } = require("./tai-khoan"), { dem, theoThuTu } = require("./toeic");
 
 // Mọi đường dẫn ở đây đã qua auth, req.user là tài khoản đang đăng nhập.
@@ -140,7 +140,7 @@ async function mediaOf(v, kinds, what) { if (!v) return ""; if (!(await Media.ex
 async function cleanBank(b, old) {
   if (!PARTS.includes(b.part)) throw loi("Part không hợp lệ.");
   const o = { part: b.part, lv: mucOf(b.lv), kind: str(b.kind || "", 80, "Dạng"), form: ["don", "kep", "ba"].includes(b.form) ? b.form : "don", doc: str(b.doc || "", 10000, "Đoạn văn"), state: ["dung", "nhap", "loi"].includes(b.state) ? b.state : "nhap", rieng: b.rieng === true };
-  if (b.part === "np") o.bai = int(b.bai, 1, 8, "Số bài ngữ pháp");
+  if (b.part === "np") { o.bai = int(b.bai, 1, 99, "Số bài ngữ pháp"); if (!(await goc.get()).bai.some((x) => x.n === o.bai)) throw loi("Không có bài ngữ pháp này."); }
   o.say = list(b.say || [], 40, "Số lời thoại").map((l) => { if (!Array.isArray(l)) throw loi("Lời thoại không hợp lệ."); return [str(l[0] || "", 40, "Người nói"), need(l[1], 1000, "Lời thoại")]; });
   o.pic = HINH.includes(b.pic) ? b.pic : await mediaOf(b.pic, ["hinh"], "hình"); o.au = await mediaOf(b.au, ["am-thanh", "giong"], "âm thanh");
   const n = b.part === "2" || b.part === "np" ? 3 : 4;
@@ -153,7 +153,7 @@ async function cleanBank(b, old) {
   if (!o.qs.length) throw loi("Cần ít nhất một câu hỏi.");
   if (["1", "2", "5", "np", "tv"].includes(b.part) && o.qs.length > 1) throw loi("Part này mỗi mục chỉ có một câu.");
   if (b.part === "1" && !o.pic) throw loi("Part 1 cần một hình.");
-  if (+b.part <= 4 && !o.say.length && !o.au) throw loi("Phần nghe cần lời đọc hoặc âm thanh.");
+  if ((b.part === "3" || b.part === "4") && !o.say.length && !o.au) throw loi("Phần nghe cần lời đọc hoặc âm thanh.");
   if ((b.part === "6" || b.part === "7") && !o.doc) throw loi("Part này cần đoạn văn.");
   if (b.part === "6") o.qs.forEach((_, i) => { if (!o.doc.includes(`(${i + 1})`)) throw loi(`Đoạn văn thiếu chỗ trống (${i + 1}).`); });
   if (b.part === "1") o.say = o.qs[0].opts.map((t, i) => ["ABCD"[i], t]);
@@ -191,6 +191,16 @@ router.delete("/bank/:id", async (req, res) => {
   const s = await Bank.findByIdAndDelete(id).lean(); if (!s) throw loi("Không tìm thấy câu hỏi.", 404);
   await Report.deleteMany({ bank: id }); await ghi(req.user, `Xóa câu Part ${s.part}: ${s.qs[0].q.slice(0, 80)}`); res.json({ ok: true });
 });
+/* Mất gốc */
+const demCau = async () => Object.fromEntries((await Bank.aggregate([{ $match: { part: "np", state: "dung" } }, { $group: { _id: "$bai", n: { $sum: 1 } } }])).map((x) => [x._id, x.n]));
+router.get("/goc", async (req, res) => { const [g, cau] = await Promise.all([goc.get(), demCau()]); res.json({ goc: g, cau }); });
+router.put("/goc/:phan", async (req, res) => {
+  const b = req.body || {}, k = req.params.phan;
+  if (k === "bai" && Array.isArray(b.list)) { const giu = new Set(b.list.map((x) => x && x.n)); for (const x of (await goc.get()).bai) if (!giu.has(x.n)) { const n = await Bank.countDocuments({ part: "np", bai: x.n }); if (n) throw loi(`Bài “${x.t}” còn ${n} câu luyện. Xóa các câu đó trước, hoặc tắt hiện bài.`, 409); } }
+  const g = await goc.save(k, b.list, b.rev); await ghi(req.user, `Sửa phần mất gốc: ${goc.PHAN[k]}`); res.json({ goc: g, cau: await demCau() });
+});
+router.get("/goc/bai/:n", async (req, res) => { const l = await Bank.find({ part: "np", bai: int(req.params.n, 1, 99, "Mã bài") }).sort({ _id: 1 }).limit(200).lean(); res.json({ list: l.map((s) => bankRa(s)) }); });
+
 /* Từ vựng */
 const cleanWord = (b) => ({ w: need(b.w, 80, "Từ"), pos: str(b.pos || "", 20, "Loại từ"), m: need(b.m, 200, "Nghĩa"), ex: str(b.ex || "", 300, "Ví dụ"), vi: str(b.vi || "", 300, "Câu dịch"), lv: mucOf(b.lv), cum: b.cum === true });
 const wordRa = (w) => ({ id: String(w._id), n: w.n, w: w.w, pos: w.pos, m: w.m, ex: w.ex, vi: w.vi, lv: w.lv, cum: w.cum });
@@ -209,15 +219,15 @@ router.delete("/words/:id", async (req, res) => { const w = await Word.findByIdA
 /* Âm thanh và hình */
 router.get("/media", async (req, res) => {
   const f = {}, q = like(req.query.q); if (q) f.name = q; if (["am-thanh", "hinh", "giong"].includes(req.query.kind)) f.kind = req.query.kind;
-  const l = await Media.find(f).sort({ _id: -1 }).limit(300).lean(), ids = l.map((m) => String(m._id)), dung = await Bank.find({ $or: [{ pic: { $in: ids } }, { au: { $in: ids } }] }, { pic: 1, au: 1 }).lean();
-  res.json({ list: l.map((m) => ({ id: String(m._id), name: m.name, kind: m.kind, file: m.file ? String(m.file) : "", size: m.size || 0, text: m.text || "", voice: m.voice || "", used: dung.filter((s) => s.pic === String(m._id) || s.au === String(m._id)).length })) });
+  const l = await Media.find(f).sort({ _id: -1 }).limit(300).lean(), ids = l.map((m) => String(m._id)), g = await goc.get(), dung = await Bank.find({ $or: [{ pic: { $in: ids } }, { au: { $in: ids } }] }, { pic: 1, au: 1 }).lean();
+  res.json({ list: l.map((m) => ({ id: String(m._id), name: m.name, kind: m.kind, file: m.file ? String(m.file) : "", size: m.size || 0, text: m.text || "", voice: m.voice || "", used: g.tu.filter((x) => x.pic === String(m._id)).length + dung.filter((s) => s.pic === String(m._id) || s.au === String(m._id)).length })) });
 });
 router.post("/media/voice", async (req, res) => {
   const b = req.body || {}; if (!["en-US", "en-GB", "en-AU"].includes(b.voice)) throw loi("Giọng đọc không hợp lệ.");
   const m = await Media.create({ name: need(b.name, 120, "Tên"), kind: "giong", text: need(b.text, 3000, "Chữ cần đọc"), voice: b.voice }); await ghi(req.user, `Tạo giọng đọc ${m.name}`); res.status(201).json({ ok: true });
 });
 router.delete("/media/:id", async (req, res) => {
-  const id = oid(req.params.id, "tệp"); if (await Bank.exists({ $or: [{ pic: id }, { au: id }] })) throw loi("Tệp này đang được dùng trong câu hỏi.", 409);
+  const id = oid(req.params.id, "tệp"); if (await Bank.exists({ $or: [{ pic: id }, { au: id }] }) || (await goc.get()).tu.some((x) => x.pic === id)) throw loi("Tệp này đang được dùng trong câu hỏi.", 409);
   const m = await Media.findByIdAndDelete(id).lean(); if (!m) throw loi("Không tìm thấy tệp.", 404); if (m.file) await tep.xoa(m.file); await ghi(req.user, `Xóa ${m.name}`); res.json({ ok: true });
 });
 

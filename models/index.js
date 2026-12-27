@@ -4,11 +4,17 @@ const { Schema, model } = mongoose;
 const ref = (r) => ({ type: Schema.Types.ObjectId, ref: r });
 
 // Một lần học viên nộp bài trong lớp
-const work = new Schema({ class: ref("Class"), user: ref("User"), name: String, item: String, title: String, ok: Number, n: Number, wrong: [Number], picks: Schema.Types.Mixed, h: String, late: Boolean, at: { type: Date, default: Date.now } }, { minimize: false });
+const work = new Schema({ class: ref("Class"), user: ref("User"), name: String, item: String, title: String, ok: Number, n: Number, wrong: [Number], picks: Schema.Types.Mixed, h: String, late: Boolean, thi: Boolean, at: { type: Date, default: Date.now } }, { minimize: false });
 work.index({ class: 1, item: 1, user: 1 });
 // Học viên đã mở tệp, học xong bài giảng hoặc thuộc bộ thẻ
 const seen = new Schema({ class: ref("Class"), user: ref("User"), key: String, at: { type: Date, default: Date.now } });
 seen.index({ class: 1, user: 1, key: 1 }, { unique: true });
+// Một lần vào phòng thi của bài thi trong lớp. Máy chủ giữ giờ kết thúc, mỗi người chỉ có một lượt đang mở
+const turn = new Schema({ class: ref("Class"), user: ref("User"), item: String, at: { type: Date, default: Date.now }, end: Date, done: { type: Boolean, default: false } });
+turn.index({ class: 1, item: 1, user: 1 }, { unique: true, partialFilterExpression: { done: false } });
+turn.index({ class: 1, user: 1 });
+// Linh vật. got: mã các phần thưởng đã nhận, own: món đã mua dạng "ô:món", an: số lần được cho ăn
+const pet = new Schema({ user: { ...ref("User"), unique: true }, name: { type: String, default: "Mèo Cam" }, look: { type: Schema.Types.Mixed, default: {} }, own: { type: [String], default: [] }, got: { type: [String], default: [] }, fish: { type: Number, default: 0 }, total: { type: Number, default: 0 }, an: { type: Number, default: 0 } }, { timestamps: true, minimize: false });
 // Người dùng có vào học trong ngày
 const day = new Schema({ user: ref("User"), day: String });
 day.index({ day: 1, user: 1 }, { unique: true });
@@ -30,4 +36,4 @@ const report = new Schema({ by: ref("User"), byName: String, kind: { type: Strin
 const log = new Schema({ name: String, text: String, at: { type: Date, default: Date.now, index: true } });
 const setting = new Schema({ _id: String, data: Schema.Types.Mixed });
 
-module.exports = { Work: model("Work", work), Seen: model("Seen", seen), Day: model("Day", day), Bank: model("Bank", bank), Word: model("Word", word), Exam: model("Exam", exam), Run: model("Run", run), Media: model("Media", media), Report: model("Report", report), Log: model("Log", log), Setting: model("Setting", setting) };
+module.exports = { Turn: model("Turn", turn), Pet: model("Pet", pet), Work: model("Work", work), Seen: model("Seen", seen), Day: model("Day", day), Bank: model("Bank", bank), Word: model("Word", word), Exam: model("Exam", exam), Run: model("Run", run), Media: model("Media", media), Report: model("Report", report), Log: model("Log", log), Setting: model("Setting", setting) };

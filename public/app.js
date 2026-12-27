@@ -89,14 +89,14 @@ let pushT;
 function push() {
   if (!getTok() || !S.user) return;
   clearTimeout(pushT);
-  pushT = setTimeout(() => api("/api/progress", { method: "PUT", body: { days: S.days } }).catch((e) => { if (e.status === 401) logout(true); }), 800);
+  pushT = setTimeout(() => api("/api/progress", { method: "PUT", body: { days: S.days } }).then(() => kiemThuong(), (e) => { if (e.status === 401) logout(true); }), 800);
 }
 // Lấy kho TOEIC, tiến độ và các lớp về. Gọi sau khi đăng nhập và khi mở trang.
 let READY = true, LERR = "";
 async function sync() {
-  const [{ days, space: sp }, ct] = await Promise.all([api("/api/progress"), S.user.role === "student" ? api("/api/toeic/content") : null]);
+  const [{ days, space: sp }, ct] = await Promise.all([api("/api/progress"), S.user.role === "student" ? api("/api/toeic/content") : null, taiPet()]);
   CT = ct; if (ct) Object.assign(MEDIA, ct.media); Object.keys(W8).forEach((k) => delete W8[k]);
-  for (const [k, d] of Object.entries(days || {})) { const x = S.days[k]; S.days[k] = x ? { ...d, w: { ...x.w, ...d.w }, a: { ...x.a, ...d.a }, t: { ...x.t, ...d.t }, p5: Math.max(x.p5 || 0, d.p5 || 0), wd: x.wd || d.wd, qd: x.qd || d.qd } : d; }
+  for (const [k, d] of Object.entries(days || {})) { const x = S.days[k]; S.days[k] = x ? { ...d, w: { ...x.w, ...d.w }, a: { ...x.a, ...d.a }, t: { ...x.t, ...d.t }, p5: Math.max(x.p5 || 0, d.p5 || 0), wd: x.wd || d.wd, qd: x.qd || d.qd, cb: Math.max(x.cb || 0, d.cb || 0) } : d; }
   // Bản trên máy chỉ được giữ khi còn thay đổi chưa gửi lên.
   if (sp && !X.dirty) { X = { ...newX(), ...sp }; write("toeic-space:" + uid(), X); } else if (X.toeic || X.dirty) saveSpace();
   X.tr = X.tr.map((t) => (typeof t === "string" ? { a: t, b: "", en: true } : t));
@@ -143,7 +143,7 @@ async function pushSpace() {
   const x = X; x.dirty = false; // sửa thêm trong lúc gửi thì cờ này bật lại
   const { dirty, ...body } = x;
   try { await api("/api/space", { method: "PUT", body: { space: body } }); } catch (e) { x.dirty = true; throw e; }
-  if (X === x && uid()) write("toeic-space:" + uid(), X);
+  if (X === x && uid()) write("toeic-space:" + uid(), X); kiemThuong();
 }
 const SYS = [
   ["mat-goc", "Mất gốc", "Mất gốc", "Nghe từ đơn có hình, tìm vị trí, ngữ pháp nền tảng."],
@@ -161,8 +161,8 @@ const learn = (part) => (lvl() ? `toeic/${lvl()}-${part}` : "toeic/muc-tieu");
 function space(k) {
   const solo = (n, l) => ({ name: n, solo: true, cats: [["", l]] });
   if (k === "thu") return solo("Làm thử", [["cau-hoi", "Làm thử", "ask", CFG.khachCau + " câu Part 5", 0, "thu-cau"], ["the-lat", "Tạo thẻ thử", "cards", "Tối đa " + CFG.khachThe + " thẻ", 0, "thu-the"]]);
-  if (k === "home" && admin()) return { name: "Quản trị", sub: "Toàn hệ thống", cats: [["Theo dõi", [["tong-quan", "Tổng quan", "chart", ""], ["nguoi-dung", "Người dùng", "user", ""], ["cac-lop", "Lớp và báo cáo", "book", ""], ["nhat-ky", "Nhật ký", "clock", ""]]], ["Nội dung TOEIC", [["cau-hoi", "Câu hỏi", "ask", "", 0, "kho"], ["tu-vung", "Từ vựng", "cards", "", 0, "kho-tu"], ["media", "Âm thanh và hình", "sound", ""], ["de-thi", "Đề thi", "check", ""]]], ["Hệ thống", [["cai-dat", "Cài đặt", "gear", "", 0, "cai-dat-web"], ["ho-so", "Hồ sơ", "user", ""]]]] };
-  if (k === "home") return solo("Lớp của bạn", [["lop", "Lớp của bạn", "book", ""], ["ho-so", "Hồ sơ", "user", ""]]);
+  if (k === "home" && admin()) return { name: "Quản trị", sub: "Toàn hệ thống", cats: [["Theo dõi", [["tong-quan", "Tổng quan", "chart", ""], ["nguoi-dung", "Người dùng", "user", ""], ["cac-lop", "Lớp và báo cáo", "book", ""], ["nhat-ky", "Nhật ký", "clock", ""]]], ["Nội dung TOEIC", [["mat-goc", "Mất gốc", "target", "", 0, "goc-ad"], ["cau-hoi", "Câu hỏi", "ask", "", 0, "kho"], ["tu-vung", "Từ vựng", "cards", "", 0, "kho-tu"], ["media", "Âm thanh và hình", "sound", ""], ["de-thi", "Đề thi", "check", ""]]], ["Hệ thống", [["cai-dat", "Cài đặt", "gear", "", 0, "cai-dat-web"], ["linh-vat", "Linh vật", "target", ""], ["ho-so", "Hồ sơ", "user", ""]]]] };
+  if (k === "home") return solo("Lớp của bạn", [["lop", "Lớp của bạn", "book", ""], ["linh-vat", "Mèo của bạn", "target", ""], ["ho-so", "Hồ sơ", "user", ""]]);
   if (k === "toeic" && S.user.role === "student" && X.toeic) {
     const kinds = (s) => s[0] === "mat-goc" ? [["nghe-tu", "Nghe từ đơn", "sound"], ["vi-tri", "Tìm vị trí", "target"], ["ngu-phap", "Ngữ pháp nền", "book"]] : [["tu-vung", "Từ vựng", "cards", s[0] === lvl() && CT ? (known() === 8 ? "ok" : 8 - known()) : 0], ["luyen-nghe", "Luyện nghe", "sound"], ["luyen-doc", "Luyện đọc", "book"]];
     return { name: "TOEIC", sub: "Lớp của hệ thống", cats: [
@@ -205,13 +205,13 @@ const short = (n) => esc(n.trim().split(/\s+/).slice(0, 3).map((w) => w[0]).join
 function sv(k, label, inner) { return `<button class="sv ${R.sp === k ? "on" : ""}" id="sv-${esc(k)}" data-go="${esc(k)}" title="${esc(label)}" aria-label="${esc(label)}" ${R.sp === k ? 'aria-current="true"' : ""}>${inner}</button>`; }
 function shell() {
   const t = teacher(), u = S.user, own = isOwner(R.s.cls);
-  $("rail").innerHTML = u && admin() ? sv("home", "Quản trị", "Q") : u ? (!t && X.toeic ? sv("toeic", "Lớp TOEIC", "T") : "") + myClasses().map((c) => sv(c.id, c.name, short(c.name))).join("") + `<button class="sv add" id="sv-add" data-go="home" title="Thêm lớp" aria-label="Thêm lớp">${I.plus}</button>` : "";
+  $("rail").innerHTML = u && admin() ? sv("home", "Quản trị", "Q") : u ? (!t && X.toeic ? sv("toeic", "Lớp TOEIC", "T") : "") + myClasses().map((c) => sv(c.id, c.name, short(c.name))).join("") + `<button class="sv add" id="sv-add" data-go="home" title="Thêm lớp" aria-label="Thêm lớp">${I.plus}</button>${sv("home/linh-vat", "Mèo của bạn", P.cat)}` : "";
   $("sname").textContent = R.s.name; $("ssub").textContent = R.s.sub || "";
   const topic = (tp) => (own && tp ? `<button class="ic" id="te1-${tp.id}" data-act="edittopic" data-arg="${tp.id}" aria-label="Sửa chủ đề ${esc(tp.name)}" title="Sửa chủ đề">${tp.on === false ? I.off : I.edit}</button><button class="ic" id="ta-${tp.id}" data-act="newitem" data-arg="${tp.id}" aria-label="Thêm mục vào ${esc(tp.name)}" title="Thêm mục">${I.plus}</button>` : "");
   const more = own && !R.s.cls.ended;
   $("chans").innerHTML = R.s.cats.map(([n, l, tp], i) => (more && i === R.s.cats.length - 1 ? `<button class="addt" id="b-topic" data-act="newtopic">${I.plus}Tạo chủ đề</button>` : "") + (n ? `<div class="cat"><span>${esc(n)}</span>${topic(tp)}</div>` : "") + l.map(([c, name, ic, , b, , x]) => `<button class="ch ${R.ch === c ? "on" : ""} ${tp && (tp.on === false || x.on === false) ? "dim" : ""}" id="ch-${c}" data-go="${esc(R.sp)}/${c}" ${R.ch === c ? 'aria-current="page"' : ""}>${I[ic]}${esc(name)}${b ? (b === "ok" ? '<i class="ok">Xong</i>' : b === "an" ? '<i class="ok hid">Đang ẩn</i>' : `<i>${b}</i>`) : ""}</button>`).join("") + (tp && !l.length ? `<button class="ch" id="te-${tp.id}" ${own ? `data-act="newitem" data-arg="${tp.id}"` : "disabled"}>${own ? I.plus + "Thêm mục đầu tiên" : "Chưa có mục nào"}</button>` : "")).join("");
   $("me").innerHTML = (u ? `<button class="who" id="b-who" data-go="home/ho-so">${av(u)}<div><b>${esc(u.name)}</b><span class="r">${ROLE[u.role]}</span></div></button>` : "") + themeBtn("b-th");
-  $("tools").innerHTML = R.s.solo ? themeBtn("b-th2") + (u ? `<button class="ic" id="b-pro" data-go="home/ho-so" aria-label="Hồ sơ" title="Hồ sơ">${av(u)}</button>` : `<button class="btn" id="b-back" data-go="">Về trang chủ</button><button class="btn pri" id="b-up" data-act="register">Đăng ký</button>`) : "";
+  $("tools").innerHTML = chipHTML() + (R.s.solo ? themeBtn("b-th2") + (u ? `<button class="ic" id="b-pro" data-go="home/ho-so" aria-label="Hồ sơ" title="Hồ sơ">${av(u)}</button>` : `<button class="btn" id="b-back" data-go="">Về trang chủ</button><button class="btn pri" id="b-up" data-act="register">Đăng ký</button>`) : "");
   $("title").innerHTML = I[R.c[2]] + esc(R.c[1]); $("desc").textContent = R.c[3] || "";
   $("menu").hidden = !u;
   document.title = R.c[1] + " · " + R.s.name;
@@ -250,10 +250,10 @@ const script = (l) => l.map(([w, t]) => `<p>${w ? `<b>${esc(w)}:</b> ` : ""}${es
 // q: { q, opts, ans, ex } và tùy chọn: say, au, pic, doc, blank, hide (ẩn chữ đáp án), pics (đáp án là hình), script, part, type, id
 function question(q, pickd, i, n, o = {}) {
   const d = pickd !== undefined, nghe = q.hide && q.part === "Part 2" && !d;
-  return `<div class="quiz"><small>Câu ${i + 1}/${n}${q.part && o.tag ? ` · ${esc(q.part)}` : ""}</small>${o.time || ""}${picHTML(q.pic)}${q.doc ? docHTML(q) : ""}${q.say || q.au ? player(q) : ""}<p class="q">${nghe ? "Nghe câu hỏi, chọn câu trả lời" : esc(q.q)}</p><div class="opts ${q.pics ? "pics" : ""}">${q.opts.map((x, k) => `<button id="o-${k}" data-act="answer" data-arg="${k}" ${d ? "disabled" : ""} class="${d ? (k === q.ans ? "y" : k === pickd ? "n" : "") : ""}"><b>${"ABCD"[k]}</b><span>${q.pics ? P.art(x) + (d ? esc(x) : "") : q.hide && !d ? "Nghe để chọn" : esc(x)}</span>${d && k === q.ans ? "<em>Đáp án đúng</em>" : d && k === pickd ? "<em>Bạn chọn</em>" : ""}</button>`).join("")}</div>${d ? explain(q, pickd) + (o.more || "") : ""}<div class="row">${o.back && i ? btn("q-back", "qback", "Câu trước") : ""}${!d && o.foot ? o.foot : ""}${d && o.next !== false ? btn("q-next", "qnext", i === n - 1 ? "Xem kết quả" : "Câu tiếp", "pri") : ""}</div></div>`;
+  return `<div class="quiz"><small>Câu ${i + 1}/${n}${q.part && o.tag ? ` · ${esc(q.part)}` : ""}</small>${o.time || ""}${picHTML(q.pic)}${q.doc ? docHTML(q) : ""}${q.say || q.au ? player(q) : ""}<p class="q">${nghe ? "Nghe câu hỏi, chọn câu trả lời" : esc(q.q)}</p><div class="opts ${q.pics ? "pics" : ""}">${q.opts.map((x, k) => `<button id="o-${k}" data-act="answer" data-arg="${k}" ${d ? "disabled" : ""} class="${d ? (k === q.ans ? "y" : k === pickd ? "n" : "") : ""}"><b>${"ABCD"[k]}</b><span>${q.pics ? (q.hinh ? picHTML(q.hinh[k]) : P.art(x)) + (d ? esc(x) : "") : q.hide && !d ? "Nghe để chọn" : esc(x)}</span>${d && k === q.ans ? "<em>Đáp án đúng</em>" : d && k === pickd ? "<em>Bạn chọn</em>" : ""}</button>`).join("")}</div>${d ? explain(q, pickd) + (o.more || "") : ""}<div class="row">${o.back && i ? btn("q-back", "qback", "Câu trước") : ""}${!d && o.foot ? o.foot : ""}${d && o.next !== false ? btn("q-next", "qnext", i === n - 1 ? "Xem kết quả" : "Câu tiếp", "pri") : ""}</div></div>`;
 }
 const explain = (q, p) => `<div class="exp" role="status"><b>${p === q.ans ? "Đúng." : p === -1 ? "Chưa trả lời." : "Chưa đúng."}</b> ${esc(q.ex || "")}</div>${q.script ? `<details class="exp"><summary>Xem lời thoại</summary>${script(q.say)}</details>` : ""}`;
-const result = (ok, n, txt, b) => `<div class="empty"><div class="score">${ok}/${n}</div><p>${txt}</p><div class="row">${b}</div></div>`;
+const result = (ok, n, txt, b) => `<div class="empty kq">${n && ok / n >= .7 ? `<div class="phao" aria-hidden="true">${"<i></i>".repeat(14)}</div>` : ""}<div class="saos" aria-hidden="true">${[.4, .7, 1].map((m) => `<svg viewBox="0 0 24 24" class="${n && ok / n >= m ? "on" : ""}"><path d="m12 2 3 6.500 7 .800-5.200 4.800 1.400 7L12 17.600 5.800 21l1.400-7L2 9.300l7-.800z"/></svg>`).join("")}</div><div class="score">${ok}/${n}</div><p>${txt}</p><div class="row">${b}</div></div>`;
 const praise = (ok, n) => (ok === n ? "Đúng hết. Rất tốt!" : ok / n >= .7 ? "Khá lắm. Xem lại câu sai để nhớ lâu hơn." : "Xem lại câu sai rồi thử lần nữa nhé.");
 function runQuiz(again, o) {
   const z = V.quiz;
@@ -319,18 +319,20 @@ function render() {
   const f = document.activeElement && document.activeElement.id;
   route(); SRC = null;
   document.body.classList.toggle("out", !!R.land); document.body.classList.toggle("on", !R.land); document.body.classList.toggle("guest", !S.user); document.body.classList.toggle("home", !!R.s && !!R.s.solo);
-  if (R.land) { landing(); document.title = "TOEIC mỗi ngày"; paintTheme(); if (R.reset && !$("dlg").open) popup("reset", R.reset); return; }
+  if (R.land) { landing(); document.title = "TOEIC mỗi ngày"; paintTheme(); if (R.reset && !$("dlg").open) popup("reset", R.reset); sauVe(); return; }
   if (!READY) { const s = { name: "Lớp của bạn", solo: true, cats: [["", [["lop", "Lớp của bạn", "book", ""]]]] }; R = { ...R, sp: "home", s, ch: "lop", v: "lop", c: s.cats[0][1][0] }; document.body.classList.add("home"); }
   shell(); paintTheme(); const fid = FID; FID = "v";
   $("view").innerHTML = `<div class="in ${(V.wide = false, "")}">${READY ? VIEW[R.v]() : LERR ? empty("wrong", "Chưa tải được lớp của bạn", esc(LERR), btn("b-boot", "boot", "Thử lại", "pri")) : '<p class="lead" role="status">Đang tải lớp của bạn…</p>'}</div>`;
   FID = fid; $("view").firstChild.classList.toggle("wide", !!V.wide); hydrate();
   if (f && $(f) && !$(f).disabled) $(f).focus({ preventScroll: true });
+  const vt = location.hash; $("view").classList.toggle("moi", vt !== VT); VT = vt; sauVe();
 }
+let VT = null; // đường dẫn của lần vẽ trước: chỉ chạy chuyển động vào trang khi đổi trang
 Object.assign(VIEW, {
   lop() {
     const l = myClasses(), t = teacher(), n = esc(S.user.name.trim().split(" ").pop());
     const tag = (c) => (c.suspended ? "Đang bị tạm khóa" : c.ended ? "Đã kết thúc" : isOwner(c) && !c.self ? (c.waiting.length ? c.waiting.length + " người chờ duyệt" : "Mã " + esc(c.code)) : "Vào lớp");
-    const tiles = (!t && X.toeic ? `<button class="tile" id="c-toeic" data-go="toeic"><b>TOEIC</b><span>Lớp của hệ thống. ${X.lv.length ? "Đang học " + SYS.filter((s) => X.lv.includes(s[0])).map((s) => s[2].toLowerCase()).join(", ") + "." : "Chưa chọn mục tiêu."}</span><em>Vào học</em></button>` : "") + l.map((c) => `<button class="tile" id="c-${c.id}" data-go="${c.id}"><b>${esc(c.name)}</b><span>${c.self ? "Lớp tự học" : isOwner(c) ? c.members.length + " học viên" : "Giáo viên " + esc(c.ownerName)} · ${items(c).length} mục${c.desc ? `<br>${esc(c.desc.slice(0, 90))}` : ""}</span><em class="${c.ended || c.suspended ? "m" : ""}">${tag(c)}</em></button>`).join("");
+    const tiles = (!t && X.toeic ? `<button class="tile" id="c-toeic" data-go="toeic"><i class="bia">${BIA[1]}</i><b>TOEIC</b><span>Lớp của hệ thống. ${X.lv.length ? "Đang học " + SYS.filter((s) => X.lv.includes(s[0])).map((s) => s[2].toLowerCase()).join(", ") + "." : "Chưa chọn mục tiêu."}</span><em>Vào học</em></button>` : "") + l.map((c) => `<button class="tile" id="c-${c.id}" data-go="${c.id}"><i class="bia">${biaOf(c.id)}</i><b>${esc(c.name)}</b><span>${c.self ? "Lớp tự học" : isOwner(c) ? c.members.length + " học viên" : "Giáo viên " + esc(c.ownerName)} · ${items(c).length} mục${c.desc ? `<br>${esc(c.desc.slice(0, 90))}` : ""}</span><em class="${c.ended || c.suspended ? "m" : ""}">${tag(c)}</em></button>`).join("");
     if (t) return `<h2>Chào ${n}</h2><p class="lead">Tạo lớp, dựng chủ đề và mục, rồi gửi mã cho học viên.</p>` + (S.user.pending ? empty("clock", "Tài khoản đang chờ duyệt", "Quản trị viên duyệt xong thì bạn tạo lớp được.", btn("b-boot", "boot", "Kiểm tra lại")) : l.length ? `<div class="tiles">${tiles}</div><div class="row">${btn("b-new", "newclass", "Tạo lớp mới", "pri")}</div>` : empty("book", "Bạn chưa có lớp nào", "Lớp đầu tiên chỉ cần một cái tên. Nội dung thêm sau cũng được.", btn("b-new", "newclass", "Tạo lớp", "pri")));
     return `<h2>Chào ${n}</h2><p class="lead">${tiles ? "Rê chuột vào mép trái để đổi lớp nhanh." : "Bạn chưa vào lớp nào. Tham gia lớp TOEIC để bắt đầu."}</p>` + (X.toeic ? "" : `<div class="hero" style="margin-bottom:16px"><div><h2>Lớp TOEIC</h2><p>Test thử, chọn mục tiêu từ mất gốc đến 900 điểm, rồi học theo từng Part.</p></div>${btn("b-toeic", "jointoeic", "Tham gia lớp")}</div>`) + (tiles ? `<div class="tiles">${tiles}</div>` : "") +
       (WAITS.length ? `<h3>Đang chờ giáo viên duyệt</h3><div class="list">${WAITS.map((w) => `<div class="item">${I.clock}<span><b>${esc(w.name)}</b><small>Giáo viên ${esc(w.ownerName)}</small></span>${btn("wx-" + w.id, "unwait", "Hủy yêu cầu", "", w.id)}</div>`).join("")}</div>` : "") +
@@ -407,6 +409,10 @@ function popup(kind, arg, why) {
     try { if (await D.go(Object.fromEntries(new FormData(e.target)), arg, e.target) !== false) d.close(); else if (b) b.disabled = false; } catch (x) { $("derr").textContent = x.message; if (b) b.disabled = false; }
   };
 }
+// Nhập từ Excel: ô chọn tệp, tệp mẫu tải về, và ô dán. Tệp .xlsx được máy chủ đổi thành bảng chữ.
+const bangTu = (rows) => rows.map((r) => r.map((c) => (/[\t\n"]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c)).join("\t")).join("\n");
+const importField = (mau, hint, ph, max = 2000000) => [["_mau", `<div class="mau1">${I.file}<span><b>Chưa có tệp?</b><small>Tải tệp mẫu về, điền theo rồi chọn lại ở dưới.</small></span><a class="btn" href="mau/${mau}" download id="i-mau">Tải mẫu Excel</a></div>`, "html"], ["file", "Tệp Excel (.xlsx) hoặc CSV", "file"], ["t", hint, "area", "", ph, "", max]];
+const importOn = () => { $("i-file").accept = ".xlsx,.csv,.tsv,.txt"; $("i-file").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; const ok = $("dok"); $("derr").textContent = ""; ok.disabled = true; try { if (/\.xlsx$/i.test(f.name)) { if (f.size > 5242880) throw Error("Tệp Excel tối đa 5 MB."); $("i-t").value = bangTu((await (await call("/api/doc-excel", { method: "POST", body: f, headers: { "Content-Type": "application/octet-stream" } })).json()).rows); } else if (/\.xls$/i.test(f.name)) throw Error("Đây là Excel đời cũ (.xls). Bạn lưu lại dạng .xlsx rồi chọn lại nhé."); else $("i-t").value = (await f.text()).replace(/^\ufeff/, ""); } catch (x) { if (x.status === 401) return logout(true); $("derr").textContent = x.message; } ok.disabled = false; }; };
 let toastT;
 function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove("on"), 3200); }
 const copyText = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok), () => toast("Không chép được, bạn chép tay nhé."));
@@ -444,7 +450,7 @@ Object.assign(ACT, {
   play: () => toggle(SRC), back5() { if (!PL) return start(SRC); if (PL.el) { PL.el.currentTime = Math.max(0, PL.el.currentTime - 5); return plPaint(); } let t = 5 - (PL.on ? (Date.now() - PL.t0) / 1000 : 0); while (t > 0 && PL.i > 0) t -= est(PL.segs[--PL.i]); PL.on = true; PL.tok = null; speechSynthesis.cancel(); speak(PL); plPaint(); },
   rate(x) { RATE = +x; if (PL && PL.el) PL.el.playbackRate = RATE; else if (PL && PL.on) { PL.tok = null; speechSynthesis.cancel(); speak(PL); } document.querySelectorAll(".player .seg button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.arg === RATE)); },
   say: (t) => sayWord(t), flip: () => $("card").classList.toggle("on"), prev: () => step(-1), next: () => step(1), edit() { V.edit = !V.edit; render(); },
-  answer(n) { const z = V.quiz; if (z.picks[z.i] !== undefined) return; z.picks[z.i] = +n; if (z.track) track(z.qs[z.i], +n); render(); if ($("q-next")) $("q-next").focus(); },
+  answer(n) { const z = V.quiz; if (z.picks[z.i] !== undefined) return; z.picks[z.i] = +n; if (z.track) track(z.qs[z.i], +n); else nhipDung(+n === z.qs[z.i].ans, !!S.user); render(); if ($("q-next")) $("q-next").focus(); },
   qnext() { hush(); const z = V.quiz; z.i++; z.t0 = Date.now(); if (z.i === z.qs.length && z.end) z.end(z.qs.filter((q, i) => q.ans === z.picks[i]).length); render(); $("view").focus({ preventScroll: true }); },
   qback() { hush(); V.quiz.i--; render(); }, requiz() { V.quiz = null; render(); },
   async unwait(k) { try { await api("/api/classes/" + k + "/leave", { method: "POST" }); WAITS = WAITS.filter((w) => w.id !== k); render(); } catch (e) { oops(e); } },

@@ -1,18 +1,19 @@
 const crypto = require("crypto"), express = require("express"), mongoose = require("mongoose");
 const { rateLimit } = require("express-rate-limit");
-const Class = require("../models/Class"), User = require("../models/User"), { Work, Seen, Report } = require("../models");
-const Cham = require("../public/cham"), tep = require("../lib/tep"), thu = require("../lib/thu"), xoa = require("../lib/xoa");
+const Class = require("../models/Class"), User = require("../models/User"), { Work, Seen, Report, Turn } = require("../models");
+const Cham = require("../public/cham"), tep = require("../lib/tep"), doc = require("../lib/doc"), caiDat = require("../lib/cai-dat"), thu = require("../lib/thu"), xoa = require("../lib/xoa");
 const { loi, str, need, int, list, oid } = require("../lib/loi");
 
 const router = express.Router();
-const KINDS = ["bai-giang", "the-lat", "cau-hoi", "test", "tai-lieu"];
+const KINDS = ["bai-giang", "the-lat", "cau-hoi", "test", "bai-thi", "tai-lieu"];
+const laThi = (x) => x.kind === "bai-thi", laTest = (x) => x.kind === "test" || laThi(x);
 const ID = /^[a-z0-9]{1,24}$/, ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const newCode = () => Array.from({ length: 6 }, () => ABC[crypto.randomInt(ABC.length)]).join("");
 const newId = () => crypto.randomBytes(5).toString("hex");
 const ident = (v) => { if (typeof v !== "string" || !ID.test(v)) throw loi("Mã nội dung không hợp lệ."); return v; };
 const goalOf = (v) => (v === null || v === undefined || v === "" ? null : int(v, 10, 990, "Điểm TOEIC"));
 const tepOf = (f) => ({ id: oid(f && f.id, "tệp"), name: need(f.name, 200, "Tên tệp"), size: int(f.size, 0, 1e9, "Dung lượng"), mime: str(f.mime, 120, "Loại tệp") });
-const dueOf = (v) => { if (!v) return ""; const d = new Date(v); if (typeof v !== "string" || isNaN(d)) throw loi("Hạn nộp không hợp lệ."); return d.toISOString(); };
+const dueOf = (v, what = "Hạn nộp") => { if (!v) return ""; const d = new Date(v); if (typeof v !== "string" || isNaN(d)) throw loi(`${what} không hợp lệ.`); return d.toISOString(); };
 
 function cleanQ(q) {
   const k = q.k || "tn", o = { k, q: need(q.q, 1000, "Câu hỏi"), ex: str(q.ex || "", 1000, "Giải thích"), pt: q.pt === undefined ? 1 : int(q.pt, 1, 100, "Điểm mỗi câu") };
@@ -48,18 +49,27 @@ function cleanItem(x, once) {
     o.dl = x.dl !== false;
   }
   if (x.kind === "the-lat" && x.cards !== undefined) o.cards = list(x.cards, 500, "Số thẻ").map((c) => { if (!Array.isArray(c)) throw loi("Thẻ không hợp lệ."); return [need(c[0], 300, "Từ"), need(c[1], 500, "Nghĩa"), str(c[2] || "", 500, "Ví dụ")]; });
-  if (x.kind === "cau-hoi" || x.kind === "test") { if (x.qs !== undefined) o.qs = list(x.qs, 200, "Số câu hỏi").map(cleanQ); }
-  if (x.kind === "test") {
-    o.min = x.min === undefined ? 10 : int(x.min, 1, 180, "Thời gian (phút)");
-    o.tries = x.tries === undefined ? 0 : int(x.tries, 0, 20, "Số lần làm"); // 0 là không giới hạn
+  if (x.kind === "cau-hoi" || laTest(x)) { if (x.qs !== undefined) o.qs = list(x.qs, 200, "Số câu hỏi").map(cleanQ); }
+  if (laThi(x)) { // bài thi: phiếu thi riêng, chia phần, có giờ mở và giờ đóng
+    o.note = str(x.note || "", 2000, "Hướng dẫn làm bài"); o.pass = x.pass === undefined ? 50 : int(x.pass, 0, 100, "Phần trăm để đạt");
+    o.from = dueOf(x.from, "Giờ mở đề"); o.to = dueOf(x.to, "Giờ đóng đề"); if (o.from && o.to && o.from >= o.to) throw loi("Giờ đóng đề phải sau giờ mở đề.");
+    o.secs = list(x.secs || [], 12, "Số phần thi").map((s) => ({ name: need(s.name, 120, "Tên phần thi"), note: str(s.note || "", 1000, "Hướng dẫn của phần"), doc: str(s.doc || "", 10000, "Đoạn văn của phần") }));
+    if (o.qs) { if (o.qs.length && !o.secs.length) throw loi("Bài thi cần ít nhất một phần."); o.qs = o.qs.map((q, i) => ({ ...q, sec: int(x.qs[i].sec, 0, o.secs.length - 1, "Phần của câu hỏi") })).sort((a, b) => a.sec - b.sec); }
+  }
+  if (x.kind === "test" && x.lesson) o.lesson = ident(x.lesson); // test đi kèm một bài giảng
+  if (laTest(x)) {
+    o.min = x.min === undefined ? (laThi(x) ? 60 : 10) : int(x.min, 1, 180, "Thời gian (phút)");
+    o.tries = x.tries === undefined ? (laThi(x) ? 1 : 0) : int(x.tries, 0, 20, "Số lần làm"); // 0 là không giới hạn
     o.mixQ = x.mixQ === true; o.mixA = x.mixA === true;
-    o.show = ["ngay", "han", "khong"].includes(x.show) ? x.show : "ngay";
+    o.show = ["ngay", "han", "khong"].includes(x.show) ? x.show : laThi(x) ? "khong" : "ngay";
   }
   return o;
 }
 function cleanTopics(input) {
   const seen = new Set(), once = (v) => { const k = ident(v); if (seen.has(k)) throw loi("Nội dung bị trùng mã."); seen.add(k); return k; };
-  return list(input, 60, "Số chủ đề").map((t) => ({ id: once(t.id), name: need(t.name, 200, "Tên chủ đề"), on: t.on !== false, items: list(t.items, 100, "Số mục trong chủ đề").map((x) => cleanItem(x, once)) }));
+  const l = list(input, 60, "Số chủ đề").map((t) => ({ id: once(t.id), name: need(t.name, 200, "Tên chủ đề"), on: t.on !== false, items: list(t.items, 100, "Số mục trong chủ đề").map((x) => cleanItem(x, once)) }));
+  const bai = new Set(l.flatMap((t) => t.items.filter((x) => x.kind === "bai-giang").map((x) => x.id)));
+  l.forEach((t) => t.items.forEach((x) => { if (x.lesson && !bai.has(x.lesson)) delete x.lesson; })); return l;
 }
 const itemsOf = (c) => c.topics.flatMap((t) => t.items);
 function cleanTasks(input, topics, members) {
@@ -74,7 +84,9 @@ async function checkFiles(topics, cls, owner) {
 const dau = (x) => crypto.createHash("sha1").update(JSON.stringify(x.qs || [])).digest("hex").slice(0, 12);
 const cuaToi = (c, item, uid) => c.tasks.filter((t) => t.item === item && (!t.to.length || t.to.includes(uid)));
 const hanCua = (c, item, uid) => { const l = cuaToi(c, item, uid).filter((t) => t.due); return l.length ? l.reduce((a, b) => (a.due > b.due ? a : b)) : null; };
-function thayDapAn(c, x, uid) { if (x.kind !== "test" || !x.show || x.show === "ngay") return true; if (x.show === "khong") return false; const t = hanCua(c, x.id, uid); return !t || new Date(t.due) < new Date(); }
+function thayDapAn(c, x, uid) { if (!laTest(x) || !x.show || x.show === "ngay") return true; if (x.show === "khong") return false; const t = hanCua(c, x.id, uid), d = [t && t.due, x.to].filter(Boolean); return d.every((v) => new Date(v) < new Date()); }
+// Đề thi chỉ gửi khi học viên vào phòng thi, trước đó chỉ cho biết số câu
+const chiaDe = (x) => { const { qs, secs, ...o } = x; return { ...o, n: qs.length, pts: qs.reduce((a, q) => a + (q.pt || 1), 0), secs: (secs || []).map((s, i) => ({ name: s.name, n: qs.filter((q) => q.sec === i).length })) }; };
 const giau = (q, i) => { const { ans, ex, pairs, ...o } = q; if (pairs) { o.left = pairs.map((p) => p[0]); o.right = pairs.map((p) => p[1]).sort((a, b) => dauChu(a + i).localeCompare(dauChu(b + i))); } return o; };
 const dauChu = (s) => crypto.createHash("md5").update(s).digest("hex");
 const nopRa = (w) => ({ id: String(w._id), uid: String(w.user), name: w.name, item: w.item, title: w.title, ok: w.ok, n: w.n, wrong: w.wrong, late: !!w.late, at: w.at });
@@ -82,12 +94,12 @@ const nopRa = (w) => ({ id: String(w._id), uid: String(w.user), name: w.name, it
 async function views(l, uid) {
   if (!l.length) return [];
   const ids = l.map((c) => c._id), mine = l.filter((c) => String(c.owner) === uid), people = [...new Set(mine.flatMap((c) => [...c.members, ...c.waiting].map((m) => String(m.user))))];
-  const [works, seen, users, an] = await Promise.all([Work.find({ class: { $in: ids } }, { picks: 0 }).sort({ at: -1 }).limit(20000).lean(), Seen.find({ class: { $in: ids } }).lean(), User.find({ _id: { $in: people } }, { lastAt: 1, avatar: 1 }).lean(), tep.files().find({ "metadata.classes": { $in: ids.map(String) }, "metadata.hidden": true }, { projection: { "metadata.classes": 1 } }).toArray()]);
+  const [works, seen, users, an, turns] = await Promise.all([Work.find({ class: { $in: ids } }, { picks: 0 }).sort({ at: -1 }).limit(20000).lean(), Seen.find({ class: { $in: ids } }).lean(), User.find({ _id: { $in: people } }, { lastAt: 1, avatar: 1 }).lean(), tep.files().find({ "metadata.classes": { $in: ids.map(String) }, "metadata.hidden": true }, { projection: { "metadata.classes": 1 } }).toArray(), Turn.find({ class: { $in: ids }, user: uid, done: false }).lean()]);
   const info = new Map(users.map((u) => [String(u._id), u]));
   return l.map((c) => {
     const own = String(c.owner) === uid, k = String(c._id), hide = c.suspended && !own;
     const who = (m) => ({ id: String(m.user), name: m.name, at: m.at, last: (info.get(String(m.user)) || {}).lastAt || null, avatar: (info.get(String(m.user)) || {}).avatar || "" });
-    const topics = hide ? [] : own ? c.topics.map((t) => ({ ...t, items: t.items.map((x) => (x.qs ? { ...x, h: dau(x) } : x)) })) : c.topics.filter((t) => t.on !== false).map((t) => ({ ...t, items: t.items.filter((x) => x.on !== false).map((x) => (x.qs ? { ...x, h: dau(x), qs: x.kind === "test" ? x.qs.map(giau) : x.qs } : x)) }));
+    const topics = hide ? [] : own ? c.topics.map((t) => ({ ...t, items: t.items.map((x) => (x.qs ? { ...x, h: dau(x) } : x)) })) : c.topics.filter((t) => t.on !== false).map((t) => ({ ...t, items: t.items.filter((x) => x.on !== false).map((x) => (x.qs ? (laThi(x) ? chiaDe(x) : { ...x, h: dau(x), qs: x.kind === "test" ? x.qs.map(giau) : x.qs }) : x)) }));
     const ws = works.filter((w) => String(w.class) === k), sn = seen.filter((s) => String(s.class) === k);
     return {
       id: k, owner: String(c.owner), ownerName: c.ownerName, self: c.self, name: c.name, desc: c.desc || "", goal: c.goal, rev: c.rev, ended: c.ended, suspended: c.suspended, approve: c.approve, openScores: c.openScores,
@@ -97,6 +109,7 @@ async function views(l, uid) {
       board: !own && c.openScores ? ws.map((w) => ({ uid: String(w.user), name: w.name, item: w.item, title: w.title, ok: w.ok, n: w.n, late: !!w.late, at: w.at })) : [],
       hidden: an.filter((f) => f.metadata.classes.includes(k)).map((f) => String(f._id)),
       seen: sn.filter((s) => own || String(s.user) === uid).map((s) => ({ u: String(s.user), k: s.key })),
+      turns: turns.filter((t) => String(t.class) === k).map((t) => ({ item: t.item, end: t.end })),
       feedback: c.feedback.filter((f) => own || String(f.user) === uid).map((f) => ({ u: String(f.user), text: f.text, at: f.at })),
     };
   });
@@ -202,6 +215,30 @@ router.put("/:id/feedback/:user", async (req, res) => {
   res.json({ ok: true });
 });
 
+/* Vào phòng thi của một bài thi. Đang có lượt mở thì trả lại đúng lượt đó, kể cả khi đã hết giờ, để nộp nốt bài. */
+router.post("/:id/turns", async (req, res) => {
+  const c = await joined(req), uid = req.userId, k = ident((req.body || {}).item), x = c.topics.filter((t) => t.on !== false).flatMap((t) => t.items).find((i) => i.id === k && i.on !== false && laThi(i) && i.qs && i.qs.length);
+  if (!x) throw loi("Bài thi này không còn trong lớp.", 404);
+  if (c.ended) throw loi("Lớp đã kết thúc nên không vào thi được.", 409);
+  let t = await Turn.findOne({ class: c._id, user: uid, item: k, done: false }).lean(); const nay = Date.now();
+  if (!t) {
+    if (x.from && nay < +new Date(x.from)) throw loi("Bài thi chưa đến giờ mở.", 403);
+    if (x.to && nay >= +new Date(x.to)) throw loi("Bài thi đã đóng.", 403);
+    const han = hanCua(c, k, uid); if (han && !han.late && new Date(han.due) < new Date()) throw loi("Bài này đã hết hạn nộp.", 403);
+    if (x.tries && (await Turn.countDocuments({ class: c._id, user: uid, item: k })) >= x.tries) throw loi(`Bạn đã thi đủ ${x.tries} lần.`, 403);
+    const end = new Date(Math.min(nay + x.min * 6e4, x.to ? +new Date(x.to) : Infinity));
+    try { t = (await Turn.create({ class: c._id, user: uid, item: k, end })).toObject(); } catch (e) { if (e.code !== 11000) throw e; t = await Turn.findOne({ class: c._id, user: uid, item: k, done: false }).lean(); if (!t) throw loi("Bạn thử vào lại nhé.", 409); }
+  }
+  res.json({ item: { ...x, h: dau(x), qs: x.qs.map(giau) }, turn: String(t._id), left: Math.max(0, +new Date(t.end) - Date.now()) });
+});
+/* Nhập Word cho bài giảng: trả về các đoạn chữ và hình đã lưu, trình duyệt ghép vào bài đang soạn. ?hinh=0 thì chỉ lấy chữ. */
+const wordLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, keyGenerator: (req) => req.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Bạn nhập Word nhiều quá, vui lòng đợi 15 phút." } });
+router.post("/:id/word", wordLimit, async (req, res, next) => { req.lop = await owned(req); const c = await caiDat.get(); express.raw({ type: () => true, limit: c.tepMB * 1024 * 1024 })(req, res, (e) => next(e && e.type === "entity.too.large" ? loi(`Tệp quá lớn, tối đa ${c.tepMB} MB.`, 413) : e)); }, async (req, res) => {
+  const l = await doc.word(req.body, req.query.hinh !== "0"), out = [], da = []; let i = 0;
+  try { for (const b of l) { if (b.t === "chu") { out.push(b); continue; } const f = await tep.luu({ name: `hinh-${++i}${b.ext}`, buf: b.buf, owner: req.userId, cls: String(req.lop._id) }); da.push(f.id); out.push({ t: "tep", f }); } } catch (e) { for (const k of da) await tep.xoa(k); throw e; }
+  res.json({ blocks: out });
+});
+
 /* Bài làm. picks[i] là câu trả lời của câu i, null nếu bỏ trống. h là dấu của bản đề đang làm. */
 router.post("/:id/scores", async (req, res) => {
   const b = req.body || {}, c = await joined(req), uid = req.userId;
@@ -210,11 +247,14 @@ router.post("/:id/scores", async (req, res) => {
   if (!x) throw loi("Bài này không còn trong lớp.", 404);
   if (!Array.isArray(b.picks) || b.picks.length > x.qs.length) throw loi("Bài nộp không hợp lệ.");
   if (b.h !== dau(x)) throw loi("Giáo viên vừa sửa bài này. Bạn mở lại bài để làm bản mới nhé.", 409);
-  if (x.tries && (await Work.countDocuments({ class: c._id, user: uid, item: x.id })) >= x.tries) throw loi(`Bạn đã làm đủ ${x.tries} lần.`, 403);
-  const han = hanCua(c, x.id, uid), late = !!han && new Date(han.due) < new Date();
-  if (late && !han.late) throw loi("Bài này đã hết hạn nộp.", 403);
+  if (!laThi(x) && x.tries && (await Work.countDocuments({ class: c._id, user: uid, item: x.id })) >= x.tries) throw loi(`Bạn đã làm đủ ${x.tries} lần.`, 403);
+  const han = hanCua(c, x.id, uid), luot = laThi(x) ? await Turn.findOne({ class: c._id, user: uid, item: x.id, done: false }).lean() : null;
+  if (laThi(x) && !luot) throw loi("Bạn chưa vào phòng thi, hoặc bài này đã nộp rồi.", 409);
+  const tre = !!han && new Date(han.due) < new Date(), late = tre || (!!luot && Date.now() > +new Date(luot.end) + 30000); // chờ thêm 30 giây cho mạng chậm
+  if (tre && !han.late && !luot) throw loi("Bài này đã hết hạn nộp.", 403);
   const picks = x.qs.map((q, i) => { const p = b.picks[i]; return q.k === "dien" ? (typeof p === "string" ? p.slice(0, 300) : null) : q.k === "noi" ? (Array.isArray(p) ? q.pairs.map((_, k) => (typeof p[k] === "string" ? p[k].slice(0, 200) : null)) : null) : Number.isInteger(p) ? p : null; });
-  const w = await Work.create({ class: c._id, user: uid, name: c.members.find((m) => String(m.user) === uid).name, item: x.id, title: x.name, ...Cham.bai(x.qs, picks), picks, h: dau(x), late });
+  if (luot && !(await Turn.updateOne({ _id: luot._id, done: false }, { $set: { done: true } })).modifiedCount) throw loi("Bài này đã nộp rồi.", 409);
+  const w = await Work.create({ thi: laThi(x), class: c._id, user: uid, name: c.members.find((m) => String(m.user) === uid).name, item: x.id, title: x.name, ...Cham.bai(x.qs, picks), picks, h: dau(x), late });
   res.status(201).json({ score: nopRa(w), qs: thayDapAn(c, x, uid) ? x.qs : null });
 });
 router.get("/:id/scores/:work", async (req, res) => {

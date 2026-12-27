@@ -12,6 +12,8 @@ const classes = require("./routes/classes");
 const admin = require("./routes/admin");
 const toeic = require("./routes/toeic");
 const files = require("./routes/tep");
+const linhVat = require("./routes/linh-vat");
+const doc = require("./lib/doc");
 const taiKhoan = require("./routes/tai-khoan");
 const nap = require("./lib/nap");
 
@@ -38,6 +40,10 @@ app.use(express.json({ limit: "1mb" }));
 app.use("/api", taiKhoan.router({ auth, sign, authLimit }));
 app.use("/api/toeic", auth, toeic);
 app.use("/api/admin", auth, admin);
+app.use("/api/linh-vat", auth, linhVat);
+// Đổi tệp Excel thành các dòng chữ, dùng cho mọi chỗ nhập từ Excel
+const docLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 60, keyGenerator: (req) => req.userId, standardHeaders: true, legacyHeaders: false, message: { error: "Bạn tải tệp nhiều quá, vui lòng đợi 15 phút." } });
+app.post("/api/doc-excel", auth, docLimit, express.raw({ type: () => true, limit: "5mb" }), async (req, res) => res.json({ rows: await doc.excel(req.body) }));
 
 async function auth(req, res, next) {
   const h = req.headers.authorization || "";
@@ -70,7 +76,7 @@ function cleanDays(input) {
     for (const [i, v] of Object.entries(d.w || {})) if (/^\d{1,5}$/.test(i) && (v === "k" || v === "r")) w[i] = v;
     for (const [i, v] of Object.entries(d.a || {})) if (/^\d{1,3}$/.test(i) && Number.isInteger(v) && v >= 0 && v <= 3) a[i] = v;
     for (const n of ["listen", "read"]) if (typeof (d.t || {})[n] === "boolean") t[n] = d.t[n];
-    out[k] = { w, a, t, p5: Number.isInteger(d.p5) && d.p5 > 0 ? Math.min(d.p5, 1000) : 0, wd: d.wd === true, qd: d.qd === true };
+    out[k] = { w, a, t, p5: Number.isInteger(d.p5) && d.p5 > 0 ? Math.min(d.p5, 1000) : 0, wd: d.wd === true, qd: d.qd === true, cb: Number.isInteger(d.cb) && d.cb > 0 ? Math.min(d.cb, 1000) : 0 };
   }
   return out;
 }
@@ -90,7 +96,7 @@ function cleanSpace(x) {
   });
   const words = arr(x.words, 1500).filter((w) => w && typeof w.w === "string" && w.w.trim() && typeof w.m === "string").map((w) => ({ w: text(w.w, 100), m: text(w.m, 300), ex: text(w.ex, 300), src: text(w.src, 60), own: w.own === true, miss: count(w.miss), box: Math.min(count(w.box), 6), due: DAY.test(w.due) ? w.due : "" }));
   const gr = {};
-  for (const [k, v] of Object.entries(x.gr && typeof x.gr === "object" ? x.gr : {})) if (/^[1-8]$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 10) gr[k] = v;
+  for (const [k, v] of Object.entries(x.gr && typeof x.gr === "object" ? x.gr : {})) if (/^[1-9]\d?$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 10) gr[k] = v;
   const tr = arr(x.tr, 30).map((t) => (typeof t === "string" ? { a: text(t, 2000), b: "", en: true } : t && { a: text(t.a, 2000), b: text(t.b, 4000), en: t.en !== false })).filter((t) => t && t.a);
   return { toeic: x.toeic === true, lv: LEVELS.filter((k) => arr(x.lv, 10).includes(k)), plan: p && typeof p === "object" ? { date: DAY.test(p.date) ? p.date : "", min: [15, 30, 45, 60].includes(p.min) ? p.min : 30 } : null, words, gr, tr, err };
 }

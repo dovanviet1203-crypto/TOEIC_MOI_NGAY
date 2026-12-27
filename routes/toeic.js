@@ -1,6 +1,6 @@
 const express = require("express"), { rateLimit } = require("express-rate-limit");
 const Progress = require("../models/Progress"), { Bank, Word, Exam, Run, Media, Report } = require("../models");
-const caiDat = require("../lib/cai-dat"), { loi, need, oid, list, int } = require("../lib/loi");
+const caiDat = require("../lib/cai-dat"), goc = require("../lib/goc"), { loi, need, oid, list, int } = require("../lib/loi");
 const r = express.Router();
 const OK = { state: "dung", "qs.0": { $exists: true } };
 const KEY = /^[a-f0-9]{24}:\d{1,2}$/;
@@ -17,8 +17,8 @@ async function kemMedia(sets) {
 const theoThuTu = async (ids) => { const m = new Map((await Bank.find({ _id: { $in: ids } }).lean()).map((s) => [String(s._id), s])); return ids.map((i) => m.get(String(i))).filter(Boolean); };
 
 r.get("/content", async (req, res) => {
-  const [sets, words, p] = await Promise.all([Bank.find({ ...OK, rieng: false }).sort({ part: 1, lv: 1, _id: 1 }).lean(), Word.find().sort({ n: 1 }).lean(), Progress.findOne({ user: req.userId }, { done: 1 }).lean()]);
-  res.json({ sets: sets.map((s) => ra(s)), media: await kemMedia(sets), words: words.map(({ _id, __v, ...w }) => w), done: (p && p.done) || {} });
+  const [sets, words, p, g] = await Promise.all([Bank.find({ ...OK, rieng: false }).sort({ part: 1, lv: 1, _id: 1 }).lean(), Word.find().sort({ n: 1 }).lean(), Progress.findOne({ user: req.userId }, { done: 1 }).lean(), goc.get()]);
+  res.json({ sets: sets.map((s) => ra(s)), goc: { ...g, bai: g.bai.filter((b) => b.on) }, media: await kemMedia([...sets, ...g.tu]), words: words.map(({ _id, __v, ...w }) => w), done: (p && p.done) || {} });
 });
 
 // Ghi câu đã luyện. Thống kê của câu chỉ tính lần đầu mỗi người làm.
