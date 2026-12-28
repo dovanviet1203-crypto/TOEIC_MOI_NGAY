@@ -8,8 +8,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "tao-admin": "node scripts/tao-admin.js",
-    "tao-mau": "node scripts/tao-mau.js",
-    "goi-3d": "esbuild scripts/three-gon.js --bundle --minify --format=esm --legal-comments=eof --outfile=public/vendor/three.js"
+    "tao-mau": "node scripts/tao-mau.js"
   },
   "engines": {
     "node": ">=18"
@@ -25,9 +24,5 @@
     "mammoth": "^1.13.1",
     "mongoose": "^9.13.5",
     "nodemailer": "^11.4.1"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2",
-    "three": "^0.188.0"
   }
 }

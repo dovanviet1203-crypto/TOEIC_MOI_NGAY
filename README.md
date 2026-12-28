@@ -3,10 +3,11 @@
 Web học TOEIC mỗi ngày. Khách xem trang chủ, chơi tìm mèo và làm thử 5 câu; đăng nhập rồi mới vào giao diện lớp học. Tài khoản (học viên hoặc giáo viên) và tiến độ học được lưu trên MongoDB.
 
 - **Lớp TOEIC của hệ thống:** học viên bấm tham gia, làm test thử hoặc chọn mục tiêu (mất gốc, 450 đến 900). Có nghe từ đơn, tìm vị trí, ngữ pháp nền, từ vựng mỗi ngày, Part 1 đến Part 7, chép chính tả, phòng thi có đồng hồ, xem lại bài thi, lộ trình theo ngày thi, từ cần ôn theo lịch giãn cách, sổ lỗi sai và dịch nhanh.
+- **Bản đồ Paw Town:** 6 chương truyện theo 6 mức, 18 nơi. Mỗi nơi có hội thoại, 5 đồ vật bấm để nghe, 3 từ khóa và nhiệm vụ 8 câu (đúng từ 6 câu là qua). Nội dung và hình tạm ở `public/truyen.js`; muốn thay bằng ảnh thật thì bỏ ảnh vào `public/canh/` rồi khai báo ở `ANH` đầu tệp đó và chỉnh lại vị trí đồ vật.
 - **Lớp của giáo viên và lớp tự học:** tạo chủ đề, thêm bài giảng, thẻ lật, câu hỏi, test nhanh, bài thi, tài liệu (tải tệp lên). Giao bài có hạn nộp, bảng điểm, nhận xét, xuất Excel, nhân bản và kết thúc lớp.
 - **Nhập từ Word và Excel:** bài giảng nhập từ tệp `.docx` (giữ tiêu đề, chữ đậm, bảng, hình và tự tách câu hỏi). Câu hỏi, từ vựng, thẻ lật nhập từ `.xlsx`. Hộp nhập nào cũng có nút tải tệp mẫu.
 - **Test và bài thi:** test nhanh gắn với một bài giảng, tạo được từ câu hỏi và thẻ có sẵn trong bài. Bài thi có phiếu riêng: chia phần, đoạn văn, giờ mở và đóng, số lần, điểm đạt. Học viên chỉ nhận đề khi bấm vào thi, máy chủ giữ giờ.
-- **Linh vật mèo 3D:** đi lại trên trang, nhìn theo chuột, kéo thả, vuốt ve, cho ăn. Học bài, giữ chuỗi ngày và trả lời đúng liên tiếp thì nhận cá để đổi màu, mua đồ và khung cảnh. Tắt được ở trang Mèo của bạn, tự ẩn khi đang thi.
+- **Linh vật mèo đen:** đi lại trên trang, nhìn theo chuột, kéo thả, vuốt ve, cho ăn. Học bài, giữ chuỗi ngày và trả lời đúng liên tiếp thì nhận cá để đổi màu, mua đồ và khung cảnh. Tắt được ở trang Mèo của bạn, tự ẩn khi đang thi.
 - **Nền sáng và tối:** mặc định là sáng, lựa chọn được nhớ trên trình duyệt.
 
 Lớp học, bài giao, điểm, mục tiêu và sổ lỗi sai được lưu trên MongoDB nên dùng được trên nhiều máy. Test nhanh do máy chủ chấm, học viên không nhận được đáp án trước khi nộp.
@@ -28,8 +29,9 @@ Mật khẩu được ghi vào `tai-khoan-thu.md` (không đẩy lên GitHub). C
 
 ## Công nghệ
 
-- Giao diện: HTML/CSS/JS thuần trong `public/`: `app.js` (phần chung, trang chủ, đăng nhập), `toeic.js` (lớp TOEIC), `lop.js` và `bai-thi.js` (lớp giáo viên và tự học), `quantri.js` và `quantri-goc.js` (quản trị), `meo.js` và `linhvat.js` (mèo 3D và cửa hàng), `cuon.js` (cảnh cuộn leo bậc ở trang chủ), `cham.js`, `thuong.js` (chấm bài, phần thưởng, dùng chung với máy chủ)
-- Mèo 3D dùng three.js, đã gói sẵn ở `public/vendor/three.js`. Gói lại bằng `npm run goi-3d`
+- Giao diện: HTML/CSS/JS thuần trong `public/`: `app.js` (phần chung, trang chủ, đăng nhập), `toeic.js` (lớp TOEIC), `ban-do.js` và `truyen.js` (bản đồ, cốt truyện), `lop.js` và `bai-thi.js` (lớp giáo viên và tự học), `quantri.js` và `quantri-goc.js` (quản trị), `meo.js` và `linhvat.js` (linh vật và cửa hàng), `cuon.js` (câu chuyện của Mun ở trang chủ), `pho.js` (tranh con phố và 6 bậc điểm), `cham.js`, `thuong.js` (chấm bài, phần thưởng, dùng chung với máy chủ)
+- Trang chủ: Mun chơi trong phòng, cuộn xuống thì chạy ra phố, nhảy qua 6 món đồ ứng với 6 mức điểm, chơi len rồi chỉ nút Đăng ký. Thanh cuộn chỉ chọn nơi Mun cần tới, mỗi động tác luôn diễn trọn rồi mới tới động tác sau. Hình ở `public/canh/mun-*.webp`; có GIF mới (nền trong suốt) thì sửa bảng `DOAN` rồi chạy `python khung-hinh/mun.py <thư mục chứa GIF>`
+- Linh vật trong lớp học (`meo.js`) dùng chung bộ hình Mun đó, đổi màu lông và đeo đồ ngay trên khung vẽ; `mun.py` tự dò mắt và đầu ở từng khung rồi ghi vào `public/canh/khung.json`. Căn phòng ghép bằng `python khung-hinh/phong.py` (cần Python, numpy, Pillow)
 - Đọc Word bằng mammoth, đọc Excel bằng jszip. Tạo lại tệp mẫu bằng `npm run tao-mau`
 - Nội dung ban đầu: `data/`, tự nạp vào database trong lần chạy đầu
 - Máy chủ: Node.js + Express 5

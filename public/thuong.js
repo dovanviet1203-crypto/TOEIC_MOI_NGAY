@@ -35,9 +35,9 @@ const Thuong = (() => {
   }
   // [tên, giá cá, giá trị]. Giá 0 là có sẵn
   const DO = {
-    long: { cam: ["Cam", 0, "#f39a45"], kem: ["Kem", 0, "#f1d9b0"], xam: ["Xám", 0, "#8d95a6"], nau: ["Nâu", 20, "#8a5a3c"], den: ["Đen", 30, "#3a3b46"], trang: ["Trắng", 30, "#f6f3ee"], xanh: ["Xanh trời", 60, "#6fb4ea"], hong: ["Hồng", 60, "#f49ab9"], tim: ["Tím", 80, "#9a86e8"], bacha: ["Bạc hà", 80, "#74cfae"], vang: ["Vàng kim", 150, "#f2bf2e"], rieng: ["Màu tự chọn", 100, ""] },
-    van: { tron: ["Một màu", 0], van: ["Vằn", 0], tat: ["Đi tất trắng", 40], xiem: ["Mèo Xiêm", 60], tamthe: ["Tam thể", 60] },
-    mat: { la: ["Xanh lá", 0, "#5fbf6a"], vang: ["Vàng", 0, "#eeb52c"], duong: ["Xanh dương", 20, "#4aa3f0"], tim: ["Tím", 40, "#9b7bf0"], hai: ["Hai màu", 60, "#4aa3f0"] },
+    long: { den: ["Đen", 0, "#363643"], cam: ["Cam", 0, "#f39a45"], kem: ["Kem", 0, "#f1d9b0"], xam: ["Xám", 0, "#8d95a6"], nau: ["Nâu", 20, "#8a5a3c"], trang: ["Trắng", 30, "#f6f3ee"], xanh: ["Xanh trời", 60, "#6fb4ea"], hong: ["Hồng", 60, "#f49ab9"], tim: ["Tím", 80, "#9a86e8"], bacha: ["Bạc hà", 80, "#74cfae"], vang: ["Vàng kim", 150, "#f2bf2e"], rieng: ["Màu tự chọn", 100, ""] },
+    van: { tat: ["Đi tất trắng", 0], tron: ["Một màu", 0], van: ["Vằn", 0], xiem: ["Mèo Xiêm", 60], tamthe: ["Tam thể", 60] },
+    mat: { trang: ["Trắng", 0, "#ffffff"], la: ["Xanh lá", 0, "#5fbf6a"], vang: ["Vàng", 0, "#eeb52c"], duong: ["Xanh dương", 20, "#4aa3f0"], tim: ["Tím", 40, "#9b7bf0"], hai: ["Hai màu", 60, "#4aa3f0"] },
     dau: { no: ["Nơ", 20], sinhnhat: ["Mũ sinh nhật", 40], len: ["Mũ len", 40], totnghiep: ["Mũ tốt nghiệp", 80], tainghe: ["Tai nghe", 90], vuongmien: ["Vương miện", 200] },
     kinh: { tron: ["Kính tròn", 40], ram: ["Kính râm", 60] },
     co: { chuong: ["Vòng chuông", 20], khan: ["Khăn len", 40], noco: ["Nơ cổ", 40] },
@@ -46,7 +46,7 @@ const Thuong = (() => {
   };
   const O = { long: "Màu lông", van: "Kiểu lông", mat: "Màu mắt", dau: "Trên đầu", kinh: "Kính", co: "Cổ", lung: "Lưng", nen: "Khung cảnh" };
   const BUOC = ["long", "van", "mat", "nen"]; // các ô luôn phải có một món
-  const MAC = { long: "cam", rieng: "#f39a45", van: "van", mat: "la", dau: "", kinh: "", co: "", lung: "", nen: "phong" };
+  const MAC = { long: "den", rieng: "#f39a45", van: "tat", mat: "trang", dau: "", kinh: "", co: "", lung: "", nen: "phong" };
   // Mèo lớn dần theo số lần được cho ăn. Mỗi lần ăn tốn 3 cá
   const AN = 3, CAP = [[0, "Mèo con"], [5, "Mèo nhỡ"], [15, "Mèo lớn"], [35, "Mèo đầu đàn"], [70, "Mèo huyền thoại"]];
   const cap = (an) => CAP.reduce((a, x, i) => (an >= x[0] ? i : a), 0);

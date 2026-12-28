@@ -84,6 +84,7 @@ function cleanDays(input) {
 // Lớp TOEIC của học viên: đã vào lớp chưa, mục tiêu, kế hoạch, từ cần ôn, bài ngữ pháp đã qua, đoạn đã dịch, sổ lỗi sai.
 const LEVELS = ["mat-goc", "450", "600", "700", "800", "900"];
 const text = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
+const NOI = new Set(require("./public/truyen").NOI.map((n) => n.id)); // các nơi trên bản đồ Paw Town
 function cleanSpace(x) {
   const arr = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []), p = x.plan, count = (v) => (Number.isInteger(v) && v >= 0 && v < 1e6 ? v : 0);
   const err = arr(x.err, 100).filter((e) => e && e.q && Array.isArray(e.q.opts) && Number.isInteger(e.q.ans)).map(({ q, part, n, ok }) => {
@@ -97,8 +98,10 @@ function cleanSpace(x) {
   const words = arr(x.words, 1500).filter((w) => w && typeof w.w === "string" && w.w.trim() && typeof w.m === "string").map((w) => ({ w: text(w.w, 100), m: text(w.m, 300), ex: text(w.ex, 300), src: text(w.src, 60), own: w.own === true, miss: count(w.miss), box: Math.min(count(w.box), 6), due: DAY.test(w.due) ? w.due : "" }));
   const gr = {};
   for (const [k, v] of Object.entries(x.gr && typeof x.gr === "object" ? x.gr : {})) if (/^[1-9]\d?$/.test(k) && Number.isInteger(v) && v >= 0 && v <= 10) gr[k] = v;
+  const map = {};
+  for (const [k, v] of Object.entries(x.map && typeof x.map === "object" ? x.map : {})) if (NOI.has(k) && Number.isInteger(v) && v >= 1 && v <= 8) map[k] = v;
   const tr = arr(x.tr, 30).map((t) => (typeof t === "string" ? { a: text(t, 2000), b: "", en: true } : t && { a: text(t.a, 2000), b: text(t.b, 4000), en: t.en !== false })).filter((t) => t && t.a);
-  return { toeic: x.toeic === true, lv: LEVELS.filter((k) => arr(x.lv, 10).includes(k)), plan: p && typeof p === "object" ? { date: DAY.test(p.date) ? p.date : "", min: [15, 30, 45, 60].includes(p.min) ? p.min : 30 } : null, words, gr, tr, err };
+  return { toeic: x.toeic === true, lv: LEVELS.filter((k) => arr(x.lv, 10).includes(k)), plan: p && typeof p === "object" ? { date: DAY.test(p.date) ? p.date : "", min: [15, 30, 45, 60].includes(p.min) ? p.min : 30 } : null, words, gr, map, tr, err };
 }
 
 app.get("/api/progress", auth, async (req, res) => {

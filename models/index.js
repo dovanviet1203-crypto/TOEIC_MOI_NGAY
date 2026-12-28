@@ -14,7 +14,7 @@ const turn = new Schema({ class: ref("Class"), user: ref("User"), item: String, 
 turn.index({ class: 1, item: 1, user: 1 }, { unique: true, partialFilterExpression: { done: false } });
 turn.index({ class: 1, user: 1 });
 // Linh vật. got: mã các phần thưởng đã nhận, own: món đã mua dạng "ô:món", an: số lần được cho ăn
-const pet = new Schema({ user: { ...ref("User"), unique: true }, name: { type: String, default: "Mèo Cam" }, look: { type: Schema.Types.Mixed, default: {} }, own: { type: [String], default: [] }, got: { type: [String], default: [] }, fish: { type: Number, default: 0 }, total: { type: Number, default: 0 }, an: { type: Number, default: 0 } }, { timestamps: true, minimize: false });
+const pet = new Schema({ user: { ...ref("User"), unique: true }, name: { type: String, default: "Mèo Mun" }, look: { type: Schema.Types.Mixed, default: {} }, own: { type: [String], default: [] }, got: { type: [String], default: [] }, fish: { type: Number, default: 0 }, total: { type: Number, default: 0 }, an: { type: Number, default: 0 } }, { timestamps: true, minimize: false });
 // Người dùng có vào học trong ngày
 const day = new Schema({ user: ref("User"), day: String });
 day.index({ day: 1, user: 1 }, { unique: true });

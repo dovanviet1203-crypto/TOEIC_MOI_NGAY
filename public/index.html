@@ -12,59 +12,63 @@
 </head>
 <body>
 <div class="land" id="land">
-  <header class="l-hero">
-    <nav class="l-nav" aria-label="Đầu trang">
-      <span class="l-logo"><i>T</i><b>TOEIC mỗi ngày</b></span>
-      <button class="l-round" data-act="theme" data-theme-btn></button>
-      <button class="l-link" data-act="login">Đăng nhập</button>
-      <button class="btn l-white l-up" data-act="register">Đăng ký</button>
-    </nav>
-    <div class="l-copy">
-      <h1>Học TOEIC mỗi ngày, đúng mức điểm bạn cần</h1>
-      <p>Từ vựng, nghe và đọc, từ mất gốc đến 900 điểm. Học lớp có sẵn hoặc theo lớp của giáo viên.</p>
-      <div class="row"><button class="btn l-white" data-act="register">Đăng ký miễn phí</button><button class="btn l-line" data-go="thu">Làm thử 5 câu</button></div>
-    </div>
-    <div class="l-room">
-      <div class="l-say">
-        <button class="l-play" data-act="gsay" aria-label="Nghe câu tiếng Anh"></button>
-        <div role="status"><b id="g-text" lang="en">The cat is on the chair.</b><span id="g-hint">Mèo sắp đi trốn, bạn tìm nhé</span></div>
-        <button class="btn pri" id="g-next" data-act="gnext">Chơi</button>
+  <header class="l-phong" id="l-phong">
+    <div class="l-canh">
+      <div class="c-quay"><div class="c-anh">
+        <img class="c-nen" alt="" aria-hidden="true" fetchpriority="high"><img class="c-che" alt="" aria-hidden="true">
+        <button class="l-spot" id="g-0" data-act="gspot" data-arg="0" aria-label="Trên nóc kệ sách"></button>
+        <button class="l-spot" id="g-1" data-act="gspot" data-arg="1" aria-label="Trên bàn"></button>
+        <button class="l-spot" id="g-2" data-act="gspot" data-arg="2" aria-label="Dưới bàn"></button>
+        <button class="l-spot" id="g-3" data-act="gspot" data-arg="3" aria-label="Trên ghế"></button>
+        <button class="l-spot" id="g-4" data-act="gspot" data-arg="4" aria-label="Trong thùng"></button>
+      </div></div>
+      <div class="c-pho" aria-label="Con phố ngoài nhà Mun"></div>
+      <nav class="l-nav" aria-label="Đầu trang">
+        <span class="l-logo"><i>T</i><b>TOEIC mỗi ngày</b></span>
+        <button class="l-round" data-act="theme" data-theme-btn></button>
+        <button class="l-link" data-act="login">Đăng nhập</button>
+        <button class="btn l-white l-up" data-act="register">Đăng ký</button>
+      </nav>
+      <div class="l-copy">
+        <h1>Học TOEIC mỗi ngày, đúng mức điểm bạn cần</h1>
+        <p>Từ vựng, nghe và đọc, từ mất gốc đến 900 điểm. Học lớp có sẵn hoặc theo lớp của giáo viên.</p>
+        <div class="row"><button class="btn l-white" data-act="register">Đăng ký miễn phí</button><button class="btn l-line" data-go="thu">Làm thử 5 câu</button></div>
+        <div class="l-say">
+          <button class="l-play" data-act="gsay" aria-label="Nghe câu tiếng Anh" hidden></button>
+          <div role="status"><b id="g-text">Trốn tìm bằng tiếng Anh</b><span id="g-hint">Nghe câu tiếng Anh rồi bấm chỗ mèo trốn</span></div>
+          <button class="btn pri" id="g-next" data-act="gnext">Chơi</button>
+        </div>
       </div>
-      <div class="l-scene">
-        <svg viewBox="690 60 750 620" aria-hidden="true"><g transform="translate(130 0)"><path class="sky" d="M985 96h230v180h-230z" stroke="#f4f5fa" stroke-width="12"/><circle class="sun" cx="1165" cy="142" r="22"/><g class="stars"><circle cx="1020" cy="130" r="3"/><circle cx="1062" cy="162" r="2.500"/><circle cx="1126" cy="232" r="3"/><circle cx="1186" cy="214" r="2.500"/><circle cx="1036" cy="236" r="2.500"/></g><path d="M1100 96v180M985 186h230" stroke="#f4f5fa" stroke-width="7"/></g><path d="M720 290h150v310H720z" fill="#a86f3f"/><path d="M734 304h122v84H734zM734 402h122v84H734zM734 500h122v86H734z" fill="#6f4727"/><path d="M746 322h14v66h-14zM764 330h12v58h-12zM808 424h13v62h-13z" fill="#ff7f6e"/><path d="M780 316h15v72h-15zM746 418h14v68h-14z" fill="#7fc4ee"/><path d="M764 426h18v60h-18zM812 528h30v58h-30z" fill="#f5c451"/><ellipse cx="1045" cy="640" rx="190" ry="24" fill="#ff7f6e"/><path d="M925 452h240v16H925zM940 468h14v132h-14zM1136 468h14v132h-14z" fill="#d9954a"/><path d="M1215 372h13v228h-13zM1228 500h76v14h-76zM1291 514h13v86h-13z" fill="#c9824a"/><path d="M1336 536h84v64h-84z" fill="#e0b07c"/><path d="M1336 536h84v12h-84z" fill="#8d6239"/></svg>
-        <button class="l-spot" id="g-0" data-act="gspot" data-arg="0" aria-label="Trên nóc kệ sách" style="left:14%;top:31%"></button>
-        <button class="l-spot" id="g-1" data-act="gspot" data-arg="1" aria-label="Trên bàn" style="left:47.300%;top:57.100%"></button>
-        <button class="l-spot" id="g-2" data-act="gspot" data-arg="2" aria-label="Dưới bàn" style="left:47.300%;top:81%"></button>
-        <button class="l-spot" id="g-3" data-act="gspot" data-arg="3" aria-label="Trên ghế" style="left:76.800%;top:64.800%"></button>
-        <button class="l-spot" id="g-4" data-act="gspot" data-arg="4" aria-label="Trong thùng" style="left:91.700%;top:71.800%"></button>
-      </div>
+      <section class="l-leo" id="l-leo" aria-labelledby="l-leo-h">
+        <h2 id="l-leo-h">Leo từng bậc, bắt đầu ở đâu cũng được</h2>
+        <p class="l-what" id="l-what" role="status"></p>
+        <div class="l-steps" id="l-steps"></div>
+      </section>
     </div>
   </header>
   <main>
-    <section class="l-leo" id="l-leo">
-      <div class="l-ghim">
-        <div class="l-troi" aria-hidden="true"><i class="l-mt"></i>
-          <svg class="l-lop" data-xa="4" viewBox="0 0 1600 400" preserveAspectRatio="none"><path d="M0 400V230Q180 120 380 210T760 170T1140 200T1600 120V400z"/></svg>
-          <svg class="l-lop" data-xa="11" viewBox="0 0 1600 400" preserveAspectRatio="none"><path d="M0 400V310Q240 210 470 290T930 270T1330 250T1600 290V400z"/></svg>
-          <svg class="l-lop l-may" data-xa="20" viewBox="0 0 1600 400"><path d="M810 190a34 34 0 0 1 62-18 44 44 0 0 1 80 18 26 26 0 0 1 0 52H816a26 26 0 0 1-6-52zM1010 70a26 26 0 0 1 48-14 34 34 0 0 1 62 14 20 20 0 0 1 0 40h-104a20 20 0 0 1-6-40z"/></svg></div>
-        <div class="l-chu"><h2>Leo từng bậc, bắt đầu ở đâu cũng được</h2>
-        <p class="l-what" id="l-what" role="status"></p></div>
-        <div class="l-steps" id="l-steps"></div>
-      </div>
+    <section class="l-sec">
+      <div data-hien><h2>Học từ ngay trong cảnh</h2><p class="l-sub">Mun vừa dọn tới thị trấn Paw Town. Mỗi chương là một đoạn đời của Mun, mỗi nơi có hội thoại, đồ vật và nhiệm vụ. Bấm thử vài món để nghe tên tiếng Anh.</p></div>
+      <div class="l-chuong" id="l-chuong" role="group" aria-label="Chọn chương"></div>
+      <div class="l-town" id="l-town"></div>
     </section>
-    <section class="l-tint"><div class="l-sec l-two">
-      <div data-hien><h2>Sai ở đâu, hiểu ngay ở đó</h2><p class="l-sub">Mỗi câu đều có giải thích ngắn. Câu sai tự vào sổ để bạn làm lại cho đến khi đúng.</p></div>
-      <div data-hien style="--i:2" class="l-try" id="l-try"></div>
+    <section class="l-tint"><div class="l-sec">
+      <div data-hien><h2>200 câu, 2 tiếng, 7 Part</h2><p class="l-sub">Đề thi TOEIC Nghe và Đọc luôn có khuôn này. Ở đây mỗi Part luyện riêng được, quen rồi mới làm cả đề.</p></div>
+      <div class="l-de"><div data-hien><h3>Phần nghe</h3><p>100 câu trong khoảng 45 phút</p><ul class="l-parts"><li><b>Part 1</b><span>Tả hình</span><em>6 câu</em><i style="--w:6"></i></li><li><b>Part 2</b><span>Hỏi đáp</span><em>25 câu</em><i style="--w:25"></i></li><li><b>Part 3</b><span>Hội thoại</span><em>39 câu</em><i style="--w:39"></i></li><li><b>Part 4</b><span>Bài nói ngắn</span><em>30 câu</em><i style="--w:30"></i></li></ul></div><div data-hien><h3>Phần đọc</h3><p>100 câu trong 75 phút</p><ul class="l-parts"><li><b>Part 5</b><span>Điền câu</span><em>30 câu</em><i style="--w:30"></i></li><li><b>Part 6</b><span>Điền đoạn văn</span><em>16 câu</em><i style="--w:16"></i></li><li><b>Part 7</b><span>Đọc hiểu</span><em>54 câu</em><i style="--w:54"></i></li></ul></div></div>
     </div></section>
     <section class="l-sec">
-      <h2 data-hien>Ba cách học, dùng cùng lúc được</h2>
+      <div class="l-ngu"><h2 data-hien>Ba cách học, dùng cùng lúc được</h2><div class="c-ngu" id="c-ngu"></div></div>
       <div class="l-ways">
         <div data-hien style="--i:1"><h3>Lớp TOEIC có sẵn</h3><p>Bấm tham gia là học. Làm test thử, chọn mục tiêu, bài học mở ra theo mức điểm đó.</p></div>
         <div data-hien style="--i:2"><h3>Lớp của giáo viên</h3><p>Nhập mã lớp để vào. Bài giảng, thẻ từ và bài kiểm tra do giáo viên soạn.</p></div>
         <div data-hien style="--i:3"><h3>Lớp tự học</h3><p>Tự tạo chủ đề, đưa tài liệu của bạn vào, làm thẻ lật và test nhanh từ đó.</p></div>
       </div>
     </section>
-    <section class="l-end"><div><h2>Hôm nay học 8 từ đầu tiên nhé?</h2><button class="btn l-white" data-act="register">Đăng ký miễn phí</button></div></section>
+    <section class="l-tint l-khuclen"><div class="l-sec l-two">
+      <div><div data-hien><h2>Sai ở đâu, hiểu ngay ở đó</h2><p class="l-sub">Mỗi câu đều có giải thích ngắn. Câu sai tự vào sổ để bạn làm lại cho đến khi đúng.</p></div><div class="c-len" id="c-len"></div></div>
+      <div data-hien style="--i:2" class="l-try" id="l-try"></div>
+    </div></section>
+    <section class="l-end"><div><div class="l-chu"><h2>Hôm nay học 8 từ đầu tiên nhé?</h2><p>Miễn phí, học được ngay trên điện thoại. Chưa biết mình ở mức nào thì làm bài test đầu vào trước.</p></div><div class="l-moi"><div class="c-chi" id="c-chi"></div><button class="btn l-white l-dk" data-act="register">Đăng ký miễn phí</button></div></div></section>
   </main>
 </div>
 <div class="app" id="app">
@@ -95,9 +99,12 @@
 <script src="thuong.js"></script>
 <script src="meo.js"></script>
 <script src="app.js"></script>
+<script src="pho.js"></script>
 <script src="cuon.js"></script>
 <script src="linhvat.js"></script>
 <script src="toeic.js"></script>
+<script src="truyen.js"></script>
+<script src="ban-do.js"></script>
 <script src="lop.js"></script>
 <script src="bai-thi.js"></script>
 <script src="quantri.js"></script>

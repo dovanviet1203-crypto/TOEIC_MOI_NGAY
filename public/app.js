@@ -6,7 +6,7 @@ const I = {
   plus: SV('<path d="M12 5v14M5 12h14"/>'), menu: SV('<path d="M4 7h16M4 12h16M4 17h16"/>'), panel: SV('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/>'),
   cards: SV('<rect x="3" y="7" width="13" height="13" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v10"/>'), check: SV('<path d="m5 12 5 5 9-10"/>'), out: SV('<path d="M10 4H5v16h5M14 8l5 4-5 4M19 12H9"/>'),
   bell: SV('<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>'), doc: SV('<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/>'), book: SV('<path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14"/>'),
-  chart: SV('<path d="M5 20V11M12 20V4M19 20v-6"/>'), sound: SV('<path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/>'), x: SV('<path d="M6 6l12 12M18 6 6 18"/>'), tool: SV('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
+  map: SV('<path d="M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14"/>'), chart: SV('<path d="M5 20V11M12 20V4M19 20v-6"/>'), sound: SV('<path d="M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6"/>'), x: SV('<path d="M6 6l12 12M18 6 6 18"/>'), tool: SV('<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>'),
   ask: SV('<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.700.300-1 .800-1 1.700M12 17h.01"/>'), clock: SV('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.500 2M9 2h6"/>'), target: SV('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'), cal: SV('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>'), mark: SV('<path d="M6 4h12v16l-6-4-6 4z"/>'), wrong: SV('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'), user: SV('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'), gear: SV('<path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h9M17 17h3"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="17" r="2"/>'),
   sun: SV('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M2 12h2M20 12h2M4.900 19.100l1.400-1.400M17.700 6.300l1.400-1.400"/>'), moon: SV('<path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10z"/>'),
 };
@@ -136,7 +136,7 @@ const ROLE = { student: "Học viên", teacher: "Giáo viên", admin: "Quản tr
 const id = () => Math.random().toString(36).slice(2, 9);
 /* ---------- Lớp TOEIC của học viên: giữ một bản trên máy, gửi lên máy chủ sau mỗi thay đổi ---------- */
 let X, CL = [], WAITS = [], spaceT, EX = null, TH = null;
-const newX = () => ({ toeic: false, lv: [], plan: null, words: [], gr: {}, tr: [], err: [] });
+const newX = () => ({ toeic: false, lv: [], plan: null, words: [], gr: {}, map: {}, tr: [], err: [] });
 function loadSpace() { X = { ...newX(), ...(uid() ? read("toeic-space:" + uid(), {}) : {}) }; }
 function saveSpace() { if (!uid()) return; X.dirty = true; write("toeic-space:" + uid(), X); clearTimeout(spaceT); spaceT = setTimeout(() => pushSpace().catch((e) => { if (e.status === 401) logout(true); }), 600); }
 async function pushSpace() {
@@ -166,7 +166,7 @@ function space(k) {
   if (k === "toeic" && S.user.role === "student" && X.toeic) {
     const kinds = (s) => s[0] === "mat-goc" ? [["nghe-tu", "Nghe từ đơn", "sound"], ["vi-tri", "Tìm vị trí", "target"], ["ngu-phap", "Ngữ pháp nền", "book"]] : [["tu-vung", "Từ vựng", "cards", s[0] === lvl() && CT ? (known() === 8 ? "ok" : 8 - known()) : 0], ["luyen-nghe", "Luyện nghe", "sound"], ["luyen-doc", "Luyện đọc", "book"]];
     return { name: "TOEIC", sub: "Lớp của hệ thống", cats: [
-      ["Bắt đầu", [["thong-bao", "Thông báo", "bell", "", 0, "chao"], ["test", "Test thử", "check", "Không bắt buộc", 0, "test-thu"], ["muc-tieu", "Chọn mục tiêu", "target", ""]]],
+      ["Bắt đầu", [["thong-bao", "Thông báo", "bell", "", 0, "chao"], ["ban-do", "Bản đồ", "map", "Học từ theo truyện"], ["test", "Test thử", "check", "Không bắt buộc", 0, "test-thu"], ["muc-tieu", "Chọn mục tiêu", "target", ""]]],
       ...SYS.filter((s) => X.lv.includes(s[0])).map((s) => [s[2], kinds(s).map(([v, n, ic, b]) => [s[0] + "-" + v, n, ic, s[2], b || 0, v])]),
       ["Của bạn", [["lo-trinh", "Lộ trình", "cal", ""], ["thi", "Thi thử", "clock", ""], ["so-tu", "Từ cần ôn", "mark", "", X.words.filter(isDue).length], ["so-loi", "Sổ lỗi sai", "wrong", "", X.err.length], ["dich", "Dịch", "book", ""]]]] };
   }
@@ -321,7 +321,7 @@ function render() {
   document.body.classList.toggle("out", !!R.land); document.body.classList.toggle("on", !R.land); document.body.classList.toggle("guest", !S.user); document.body.classList.toggle("home", !!R.s && !!R.s.solo);
   if (R.land) { landing(); CUON.hen(); document.title = "TOEIC mỗi ngày"; paintTheme(); if (R.reset && !$("dlg").open) popup("reset", R.reset); sauVe(); return; }
   if (!READY) { const s = { name: "Lớp của bạn", solo: true, cats: [["", [["lop", "Lớp của bạn", "book", ""]]]] }; R = { ...R, sp: "home", s, ch: "lop", v: "lop", c: s.cats[0][1][0] }; document.body.classList.add("home"); }
-  MEO.dan(null); shell(); paintTheme(); const fid = FID; FID = "v";
+  shell(); paintTheme(); const fid = FID; FID = "v";
   $("view").innerHTML = `<div class="in ${(V.wide = false, "")}">${READY ? VIEW[R.v]() : LERR ? empty("wrong", "Chưa tải được lớp của bạn", esc(LERR), btn("b-boot", "boot", "Thử lại", "pri")) : '<p class="lead" role="status">Đang tải lớp của bạn…</p>'}</div>`;
   FID = fid; $("view").firstChild.classList.toggle("wide", !!V.wide); hydrate();
   if (f && $(f) && !$(f).disabled) $(f).focus({ preventScroll: true });
@@ -420,33 +420,40 @@ const copyText = (t, ok) => navigator.clipboard.writeText(t).then(() => toast(ok
 /* ---------- Trang chủ: trò tìm mèo, bậc điểm, câu thử ---------- */
 const HIDE = [["on top of the shelf", "trên nóc kệ"], ["on the table", "trên bàn"], ["under the table", "dưới bàn"], ["on the chair", "trên ghế"], ["in the box", "trong thùng"]];
 const G = { at: 3, seek: false };
-function game(hint) {
-  document.querySelector(".l-room").classList.toggle("rest", !G.seek);
-  HIDE.forEach((_, i) => { const b = $("g-" + i), y = !G.seek && i === G.at; if (b.classList.contains("y") !== y) { b.classList.toggle("y", y); b.innerHTML = y ? P.cat : ""; } });
-  $("g-text").textContent = "The cat is " + HIDE[G.at][0] + ".";
-  $("g-next").hidden = G.seek; if (hint) $("g-hint").textContent = hint;
+function game(hint, chu) {
+  $("l-phong").classList.toggle("tim", G.seek); HIDE.forEach((_, i) => { $("g-" + i).disabled = !G.seek; });
+  const t = $("g-text"); t.textContent = chu || "The cat is " + HIDE[G.at][0] + "."; t.lang = chu ? "vi" : "en"; document.querySelector(".l-play").hidden = !!chu;
+  $("g-next").hidden = G.seek || G.tron; $("g-hint").textContent = hint;
 }
+const LOI_CHOI = "Nghe câu tiếng Anh rồi bấm chỗ mèo trốn";
 function landing() {
   if ($("l-steps").innerHTML) return;
-  document.querySelector(".l-play").innerHTML = I.sound; game(); stepTo(0); tryQ(); CUON.mo();
+  document.querySelector(".l-play").innerHTML = I.sound; game(LOI_CHOI, "Trốn tìm bằng tiếng Anh"); stepTo(0); tryQ(); town(0); CUON.mo();
 }
 function stepTo(n) {
-  $("l-steps").innerHTML = SYS.map((s, i) => `<button class="l-step ${i === n ? "on" : ""}" id="ls-${i}" style="--n:${i}" data-act="lstep" data-arg="${i}" aria-pressed="${i === n}">${s[1]}${i === n && (MEO.an || MEO.hong || CUON.giam) ? P.cat : ""}</button>`).join("");
+  $("l-steps").innerHTML = SYS.map((s, i) => `<button class="l-step ${i === n ? "on" : ""}" id="ls-${i}" style="--n:${i}" data-act="lstep" data-arg="${i}" aria-pressed="${i === n}">${s[1]}</button>`).join("");
   $("l-what").innerHTML = `<b>${SYS[n][2]}:</b> ${SYS[n][3]}`;
 }
 const TRY = { q: "The meeting has been ___ until next Monday.", opts: ["postpone", "postponed", "postponing"], ans: 1, ex: "Sau “has been” cần V3, vì cuộc họp bị hoãn." };
 function tryQ(p) { $("l-try").innerHTML = question(TRY, p, 0, 1).replace("<small>Câu 1/1</small>", "<small>Part 5, thử một câu</small>").replace(/data-act="answer"/g, 'data-act="ltry"').replace(/id="o-/g, 'id="lo-').replace(/<button type="button" class="btn pri" id="q-next".*?<\/button>/, '<button class="btn pri" id="l-more" data-go="thu">Làm thử 5 câu</button>'); }
+
+// Paw Town thu nhỏ: chọn chương, bấm đồ vật để nghe tên
+function town(n) {
+  const c = TRUYEN.CHUONG[n]; $("l-chuong").innerHTML = TRUYEN.CHUONG.map((x, i) => `<button class="l-ch ${i === n ? "on" : ""}" id="lc-${i}" data-act="lchuong" data-arg="${i}" aria-pressed="${i === n}">${TRUYEN.nha(x.mau, x.noi[0].do[0].h)}<small>${SYS[i][2]}</small><b>${x.ten}</b></button>`).join("");
+  $("l-town").innerHTML = `<p class="l-ke">${c.ke}</p><div class="l-noi">${c.noi.map((o, j) => `<div style="--mau:${c.mau};--i:${j}"><h3>${o.ten} <span lang="en">${o.en}</span></h3><div class="l-mon">${o.do.map((d, k) => `<button id="lm-${j}-${k}" data-act="lmon" data-arg="${j}-${k}" aria-label="Nghe từ ${d.w}, nghĩa là ${d.m}">${TRUYEN.ve(d.h)}<b lang="en">${d.w}</b><span>${d.m}</span></button>`).join("")}</div></div>`).join("")}</div>`;
+}
 
 /* ---------- Hành động chung ---------- */
 const listLen = () => (R.v === "tu-vung" ? todayWords(R.lv).length : R.v === "thu-the" ? GUEST.length : V.list ? V.list.length : ((R.item || {}).cards || [0]).length);
 const step = (n) => { const l = listLen(); V.ci = ((V.ci || 0) + n + l) % l; hush(); render(); };
 Object.assign(ACT, {
   boot, login: () => popup("login"), register: () => popup("register"), logout: () => logout(), pass: () => popup("pass"), editme: () => popup("editme"), delme: () => popup("delme"),
-  theme() { const d = !dark(); document.documentElement.dataset.theme = d ? "dark" : "light"; try { localStorage.setItem("toeic-theme", d ? "dark" : "light"); } catch { } if (R.land) paintTheme(); else render(); },
+  theme() { const d = !dark(); document.documentElement.dataset.theme = d ? "dark" : "light"; try { localStorage.setItem("toeic-theme", d ? "dark" : "light"); } catch { } if (R.land) { paintTheme(); CUON.nen(); } else render(); },
   gsay: () => sayWord("The cat is " + HIDE[G.at][0] + "."),
-  gnext() { let n; do n = Math.floor(Math.random() * HIDE.length); while (n === G.at); G.at = n; G.seek = true; game("Nghe rồi bấm chỗ mèo trốn"); ACT.gsay(); $("g-0").focus({ preventScroll: true }); },
-  gspot(i) { if (!G.seek) return +i === G.at ? ACT.gnext() : $("g-next").focus(); if (+i === G.at) { G.seek = false; $("g-next").textContent = "Chơi tiếp"; return game("Đúng rồi, mèo ở " + HIDE[G.at][1]); } const b = $("g-" + i); b.classList.remove("n"); void b.offsetWidth; b.classList.add("n"); $("g-hint").textContent = "Không có ở đây, thử chỗ khác nhé"; },
-  lstep(n) { CUON.toi(+n); }, ltry(n) { tryQ(+n); $("l-more").focus({ preventScroll: true }); },
+  gnext() { let n; do n = Math.floor(Math.random() * HIDE.length); while (n === G.at); G.at = n; G.tron = true; game("Đợi chút, mèo sắp gọi bạn", "Mèo đang đi trốn…"); CUON.tron(() => { G.tron = false; G.seek = true; game("Bấm chỗ mèo trốn trong phòng"); ACT.gsay(); $("g-0").focus({ preventScroll: true }); }); },
+  gspot(i) { if (!G.seek) return; if (+i === G.at) { G.seek = false; CUON.hien(+i); $("g-next").textContent = "Chơi tiếp"; return game("Đúng rồi, mèo ở " + HIDE[G.at][1]); } const b = $("g-" + i); b.classList.remove("n"); void b.offsetWidth; b.classList.add("n"); $("g-hint").textContent = "Không có ở đây, thử chỗ khác nhé"; },
+  lstep(n) { CUON.toi(+n); }, lchuong(n) { town(+n); $("lc-" + n).focus({ preventScroll: true }); }, lmon(a) { const b = $("lm-" + a); document.querySelectorAll(".l-mon .on").forEach((x) => x.classList.remove("on")); void b.offsetWidth; b.classList.add("on"); sayWord(b.querySelector("b").textContent); },
+  ltry(n) { tryQ(+n); CUON.mung(+n === TRY.ans); $("l-more").focus({ preventScroll: true }); },
   play: () => toggle(SRC), back5() { if (!PL) return start(SRC); if (PL.el) { PL.el.currentTime = Math.max(0, PL.el.currentTime - 5); return plPaint(); } let t = 5 - (PL.on ? (Date.now() - PL.t0) / 1000 : 0); while (t > 0 && PL.i > 0) t -= est(PL.segs[--PL.i]); PL.on = true; PL.tok = null; speechSynthesis.cancel(); speak(PL); plPaint(); },
   rate(x) { RATE = +x; if (PL && PL.el) PL.el.playbackRate = RATE; else if (PL && PL.on) { PL.tok = null; speechSynthesis.cancel(); speak(PL); } document.querySelectorAll(".player .seg button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.arg === RATE)); },
   say: (t) => sayWord(t), flip: () => $("card").classList.toggle("on"), prev: () => step(-1), next: () => step(1), edit() { V.edit = !V.edit; render(); },
